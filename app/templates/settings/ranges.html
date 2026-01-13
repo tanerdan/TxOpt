@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Tarama Araliklari - Tx Optimizer{% endblock %}
+{% block page_title %}Tarama Araliklari{% endblock %}
+
+{% block content %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle me-2"></i>
+    Bu degerler optimizasyon sirasinda hangi aralikta tarama yapilacagini belirler.
+    Dar araliklar daha hizli, genis araliklar daha kapsamli sonuc verir.
+</div>
+
+<form method="POST" action="{{ url_for('settings.update_ranges') }}">
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-arrows-expand me-2"></i>Tarama Parametreleri
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Parametre</th>
+                            <th>Minimum</th>
+                            <th>Maksimum</th>
+                            <th>Adim</th>
+                            <th>Birim</th>
+                            <th>Aciklama</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for range in ranges %}
+                        <tr>
+                            <td>
+                                <strong>{{ range.display_name }}</strong>
+                                <br><small class="text-muted">{{ range.name }}</small>
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="min_{{ range.id }}"
+                                       class="form-control" style="width: 100px;"
+                                       value="{{ range.min_value }}">
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="max_{{ range.id }}"
+                                       class="form-control" style="width: 100px;"
+                                       value="{{ range.max_value }}">
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="step_{{ range.id }}"
+                                       class="form-control" style="width: 100px;"
+                                       value="{{ range.step }}">
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary">{{ range.unit or '-' }}</span>
+                            </td>
+                            <td>
+                                <small>{{ range.description or '-' }}</small>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+        <!-- Tahmini Kombinasyon Sayisi -->
+    <div class="alert alert-warning mt-3 d-flex justify-content-between align-items-center">
+        <div>
+            <i class="bi bi-calculator me-2"></i>
+            <strong>Tahmini Kombinasyon Sayisi:</strong>
+            <span class="fs-5 ms-2" id="totalCombinations">-</span>
+            <small class="text-muted ms-2" id="combinationBreakdown"></small>
+        </div>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-circle me-1"></i>Kaydet
+        </button>
+    </div>
+</form>
+
+<div class="card mt-4">
+    <div class="card-header bg-warning text-dark">
+        <i class="bi bi-exclamation-triangle me-2"></i>Onemli Notlar
+    </div>
+    <div class="card-body">
+        <ul class="mb-0">
+            <li><strong>Cok genis araliklar</strong> hesaplama suresini onemli olcude artirir.</li>
+            <li><strong>Cok kucuk adimlar</strong> daha hassas sonuc verir ama sure artar.</li>
+            <li>Ilk denemede <strong>genis aralik + buyuk adim</strong> kullanin, sonra daraltarak optimize edin.</li>
+            <li>Manyetik induksiyon (Bt) genellikle 1.4-1.8 T arasindadir.</li>
+            <li>Akim yogunlugu (J) iletken tipine gore degisir (Cu: ~3 A/mm2, Al: ~1.5 A/mm2).</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Her parametre icin deger sayisini hesapla
+function calculateCombinations() {
+    const ranges = {};
+    let totalCombinations = 1;
+    const counts = [];
+
+    {% for range in ranges %}
+    {
+        const minInput = document.querySelector('input[name="min_{{ range.id }}"]');
+        const maxInput = document.querySelector('input[name="max_{{ range.id }}"]');
+        const stepInput = document.querySelector('input[name="step_{{ range.id }}"]');
+
+        if (minInput && maxInput && stepInput) {
+            const min = parseFloat(minInput.value) || 0;
+            const max = parseFloat(maxInput.value) || 0;
+            const step = parseFloat(stepInput.value) || 1;
+
+            if (step > 0 && max >= min) {
+                const count = Math.floor((max - min) / step) + 1;
+                ranges['{{ range.name }}'] = count;
+                totalCombinations *= count;
+                counts.push('{{ range.display_name }}:' + count);
+            }
+        }
+    }
+    {% endfor %}
+
+    // Sonucu goster
+    const formattedTotal = totalCombinations.toLocaleString('tr-TR');
+    document.getElementById('totalCombinations').textContent = formattedTotal;
+
+    // Detay bilgisini goster
+    if (counts.length > 0) {
+        document.getElementById('combinationBreakdown').textContent = '(' + counts.join(' × ') + ')';
+    }
+
+    // Uyari rengi
+    const alertDiv = document.getElementById('totalCombinations').closest('.alert');
+    if (totalCombinations > 10000000) {
+        alertDiv.className = 'alert alert-danger mt-3 d-flex justify-content-between align-items-center';
+    } else if (totalCombinations > 1000000) {
+        alertDiv.className = 'alert alert-warning mt-3 d-flex justify-content-between align-items-center';
+    } else {
+        alertDiv.className = 'alert alert-success mt-3 d-flex justify-content-between align-items-center';
+    }
+}
+
+// Sayfa yuklendiginde ve her degisiklikte hesapla
+document.addEventListener('DOMContentLoaded', function() {
+    calculateCombinations();
+
+    // Tum input'lara event listener ekle
+    document.querySelectorAll('input[type="number"]').forEach(function(input) {
+        input.addEventListener('input', calculateCombinations);
+        input.addEventListener('change', calculateCombinations);
+    });
+});
+</script>
+{% endblock %}

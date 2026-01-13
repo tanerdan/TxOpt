@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Excel Yukle - Tx Optimizer{% endblock %}
+{% block page_title %}Excel'den Transformator Yukle{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-upload me-2"></i>Excel Dosyasi Yukle
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-4">
+                        <label class="form-label">Excel Dosyasi (.xlsx, .xls)</label>
+                        <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
+                        <div class="form-text">Maksimum 16MB</div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <h6><i class="bi bi-info-circle me-2"></i>Excel Formati</h6>
+                        <p class="mb-2">Excel dosyaniz asagidaki sutunlari icermelidir:</p>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Sutun Adi</th>
+                                        <th>Aciklama</th>
+                                        <th>Ornek</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>output_filename</td><td>Transformator ismi</td><td>tx_36kV_160kVA</td></tr>
+                                    <tr><td>Um</td><td>Sistem gerilimi (kV)</td><td>36</td></tr>
+                                    <tr><td>s_kVA</td><td>Guc (kVA)</td><td>160</td></tr>
+                                    <tr><td>hv_voltage</td><td>YG gerilimi (V)</td><td>33000</td></tr>
+                                    <tr><td>lv_voltage</td><td>AG gerilimi (V)</td><td>400</td></tr>
+                                    <tr><td>f_Hz</td><td>Frekans (Hz)</td><td>50</td></tr>
+                                    <tr><td>uk_percent</td><td>Kisa devre empedansi (%)</td><td>4.5</td></tr>
+                                    <tr><td>load_loss_max</td><td>Maks yuk kaybi (W)</td><td>1925</td></tr>
+                                    <tr><td>no_load_loss_max</td><td>Maks bosta kayip (W)</td><td>208</td></tr>
+                                    <tr><td>ambient_temp</td><td>Ortam sicakligi (C)</td><td>40</td></tr>
+                                    <tr><td>w_rise_ave</td><td>Ort sargi sicaklik artisi (K)</td><td>65</td></tr>
+                                    <tr><td>w_rise_hs</td><td>Hot-spot sicaklik artisi (K)</td><td>78</td></tr>
+                                    <tr><td>oil_rise_top</td><td>Ust yag sicaklik artisi (K)</td><td>60</td></tr>
+                                    <tr><td>winding_material</td><td>Sargi malzemesi</td><td>Al veya Cu</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{{ url_for('parameters.index') }}" class="btn btn-outline-secondary">Iptal</a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-upload me-1"></i>Yukle
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

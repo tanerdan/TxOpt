@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block title %}Sonuc Karsilastirma - Tx Optimizer{% endblock %}
+{% block page_title %}Sonuc Karsilastirma{% endblock %}
+
+{% block extra_css %}
+<style>
+.compare-table th {
+    vertical-align: middle;
+}
+.compare-table td {
+    text-align: center;
+}
+.best-value {
+    background-color: #d4edda !important;
+    font-weight: bold;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex gap-2 mb-4">
+    <a href="{{ url_for('results.compare_select') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Geri
+    </a>
+</div>
+
+<!-- Genel Karsilastirma -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-table me-2"></i>Genel Karsilastirma
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered compare-table">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Ozellik</th>
+                        {% for r in results %}
+                        <th>
+                            {{ r.transformer.name }}
+                            <br><small>{{ r.created_at.strftime('%d.%m.%Y') }}</small>
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th>Guc (kVA)</th>
+                        {% for r in results %}
+                        <td>{{ r.transformer.s_kva }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>Gerilim (kV)</th>
+                        {% for r in results %}
+                        <td>{{ r.transformer.um_kv }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>Sonuc Sayisi</th>
+                        {% for r in results %}
+                        <td>{{ r.result_count }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>En Iyi Maliyet ($)</th>
+                        {% for r in results %}
+                        <td class="{{ 'best-value' if r.best_cost == min_cost else '' }}">
+                            {{ "%.2f"|format(r.best_cost) }}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- En Iyi Sonuclarin Detayli Karsilastirmasi -->
+<div class="card mb-4">
+    <div class="card-header bg-warning text-dark">
+        <i class="bi bi-star-fill me-2"></i>En Iyi Sonuclarin Detayli Karsilastirmasi
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered compare-table">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Parametre</th>
+                        {% for r in results %}
+                        <th>{{ r.transformer.name }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th>Bt (T)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.3f"|format(best.Bt) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>J_lv (A/mm2)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.2f"|format(best.J_lv) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>D (mm)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.1f"|format(best.D) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>d (mm)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.1f"|format(best.d) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>H (mm)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.1f"|format(best.H) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr class="table-info">
+                        <th>Yuk Kaybi (W)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.0f"|format(best.load_loss) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr class="table-info">
+                        <th>Bosta Kayip (W)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.0f"|format(best.no_load_loss) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>Nuve Agirligi (kg)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.1f"|format(best.core_weight) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr>
+                        <th>Sargi Agirligi (kg)</th>
+                        {% for best in best_results %}
+                        <td>{{ "%.1f"|format(best.winding_weight) if best else '-' }}</td>
+                        {% endfor %}
+                    </tr>
+                    <tr class="table-success">
+                        <th>Toplam Maliyet ($)</th>
+                        {% for best in best_results %}
+                        <td class="{{ 'best-value' if best and best.total_cost == overall_best_cost else '' }}">
+                            {{ "%.2f"|format(best.total_cost) if best else '-' }}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Grafik Karsilastirma -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-bar-chart me-2"></i>Maliyet Karsilastirmasi
+            </div>
+            <div class="card-body">
+                <canvas id="costCompareChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-bar-chart me-2"></i>Kayip Karsilastirmasi
+            </div>
+            <div class="card-body">
+                <canvas id="lossCompareChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const labels = [{% for r in results %}"{{ r.transformer.name }}",{% endfor %}];
+const costs = [{% for r in results %}{{ r.best_cost }},{% endfor %}];
+const loadLosses = [{% for best in best_results %}{{ best.load_loss if best else 0 }},{% endfor %}];
+const noLoadLosses = [{% for best in best_results %}{{ best.no_load_loss if best else 0 }},{% endfor %}];
+
+// Maliyet Chart
+new Chart(document.getElementById('costCompareChart'), {
+    type: 'bar',
+    data: {
+        labels: labels,
+        datasets: [{
+            label: 'En Iyi Maliyet ($)',
+            data: costs,
+            backgroundColor: 'rgba(54, 162, 235, 0.7)',
+            borderColor: 'rgba(54, 162, 235, 1)',
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+
+// Kayip Chart
+new Chart(document.getElementById('lossCompareChart'), {
+    type: 'bar',
+    data: {
+        labels: labels,
+        datasets: [
+            {
+                label: 'Yuk Kaybi (W)',
+                data: loadLosses,
+                backgroundColor: 'rgba(255, 99, 132, 0.7)',
+                borderColor: 'rgba(255, 99, 132, 1)',
+                borderWidth: 1
+            },
+            {
+                label: 'Bosta Kayip (W)',
+                data: noLoadLosses,
+                backgroundColor: 'rgba(75, 192, 192, 0.7)',
+                borderColor: 'rgba(75, 192, 192, 1)',
+                borderWidth: 1
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

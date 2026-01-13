@@ -1,0 +1,616 @@
+{% extends "base.html" %}
+
+{% block title %}Optimizasyon - Tx Optimizer{% endblock %}
+{% block page_title %}Optimizasyon{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-gear me-2"></i>Optimizasyon Baslat
+            </div>
+            <div class="card-body">
+                <form id="optimizeForm">
+                    <div class="mb-3">
+                        <label class="form-label">Transformator Secin</label>
+                        <select name="transformer_id" id="transformerId" class="form-select" required>
+                            <option value="">-- Secim yapin --</option>
+                            {% for t in transformers %}
+                            <option value="{{ t.id }}">{{ t.name }} ({{ t.s_kva }} kVA, {{ t.um_kv }} kV)</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div id="transformerDetails" class="d-none">
+                        <hr>
+                        <h6>Secilen Transformator Detaylari</h6>
+                        <div class="row">
+                            <div class="col-6">
+                                <small class="text-muted">Guc:</small>
+                                <p id="detailPower" class="mb-1">-</p>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted">Gerilim:</small>
+                                <p id="detailVoltage" class="mb-1">-</p>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted">Yuk Kaybi Limit:</small>
+                                <p id="detailLoadLoss" class="mb-1">-</p>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted">Bosta Kayip Limit:</small>
+                                <p id="detailNoLoadLoss" class="mb-1">-</p>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted">Iletken:</small>
+                                <p id="detailWinding" class="mb-1">-</p>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted">Nuve:</small>
+                                <p id="detailCore" class="mb-1">-</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg" id="startBtn">
+                            <i class="bi bi-play-fill me-2"></i>Optimizasyonu Baslat
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-activity me-2"></i>Ilerleme Durumu
+            </div>
+            <div class="card-body">
+                <div id="progressSection" class="d-none">
+                    <!-- Genel Ilerleme -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label mb-0">Genel Ilerleme</label>
+                            <span id="progressPercent" class="badge bg-primary">0%</span>
+                        </div>
+                        <div class="progress" style="height: 25px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                 id="progressBar" role="progressbar" style="width: 0%;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mevcut Islem -->
+                    <div class="mb-3">
+                        <label class="form-label">Mevcut Islem</label>
+                        <div class="alert alert-light py-2 mb-0" id="currentStepBox">
+                            <i class="bi bi-arrow-right-circle me-2 text-primary"></i>
+                            <span id="currentStep">Bekleniyor...</span>
+                        </div>
+                    </div>
+
+                    <!-- Detayli Istatistikler -->
+                    <div class="mb-3">
+                        <label class="form-label">Hesaplama Detaylari</label>
+                        <div class="row g-2" id="statsSection">
+                            <div class="col-6">
+                                <div class="border rounded p-2 text-center">
+                                    <small class="text-muted d-block">Gecen Sure</small>
+                                    <strong id="elapsedTime">00:00</strong>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="border rounded p-2 text-center">
+                                    <small class="text-muted d-block">Tahmini Kalan</small>
+                                    <strong id="remainingTime">--:--</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="border rounded p-2 text-center">
+                                    <small class="text-muted d-block">Nuve Komb.</small>
+                                    <div>
+                                        <span class="text-success" id="statCoresValid">-</span>
+                                        <small class="text-muted">/</small>
+                                        <span class="text-secondary" id="statCoresTotal">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="border rounded p-2 text-center">
+                                    <small class="text-muted d-block">AG Tasarim</small>
+                                    <div>
+                                        <span class="text-success" id="statLVValid">-</span>
+                                        <small class="text-muted">/</small>
+                                        <span class="text-secondary" id="statLVTotal">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="border rounded p-2 text-center">
+                                    <small class="text-muted d-block">YG Tasarim</small>
+                                    <div>
+                                        <span class="text-success" id="statHVValid">-</span>
+                                        <small class="text-muted">/</small>
+                                        <span class="text-secondary" id="statHVTotal">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Islem Adimlari -->
+                    <div class="mb-3">
+                        <label class="form-label">Islem Adimlari</label>
+                        <ul class="list-group list-group-flush" id="stepsList">
+                            <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step1">
+                                <div class="d-flex align-items-center">
+                                    <span class="spinner-border spinner-border-sm me-2 d-none" id="step1Spinner"></span>
+                                    <i class="bi bi-circle me-2 text-muted" id="step1Icon"></i>
+                                    <span>Nuve kombinasyonlari</span>
+                                </div>
+                                <small class="d-none" id="step1Stats">
+                                    <span class="text-success" id="step1Valid">0</span>/<span class="text-secondary" id="step1Total">0</span>
+                                </small>
+                            </li>
+                            <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step2">
+                                <div class="d-flex align-items-center">
+                                    <span class="spinner-border spinner-border-sm me-2 d-none" id="step2Spinner"></span>
+                                    <i class="bi bi-circle me-2 text-muted" id="step2Icon"></i>
+                                    <span>AG sargi hesaplari</span>
+                                </div>
+                                <small class="d-none" id="step2Stats">
+                                    <span class="text-success" id="step2Valid">0</span>/<span class="text-secondary" id="step2Total">0</span>
+                                </small>
+                            </li>
+                            <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step3">
+                                <div class="d-flex align-items-center">
+                                    <span class="spinner-border spinner-border-sm me-2 d-none" id="step3Spinner"></span>
+                                    <i class="bi bi-circle me-2 text-muted" id="step3Icon"></i>
+                                    <span>YG sargi hesaplari</span>
+                                </div>
+                                <small class="d-none" id="step3Stats">
+                                    <span class="text-success" id="step3Valid">0</span>/<span class="text-secondary" id="step3Total">0</span>
+                                </small>
+                            </li>
+                            <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step4">
+                                <div class="d-flex align-items-center">
+                                    <span class="spinner-border spinner-border-sm me-2 d-none" id="step4Spinner"></span>
+                                    <i class="bi bi-circle me-2 text-muted" id="step4Icon"></i>
+                                    <span>Nuve kayip hesaplari</span>
+                                </div>
+                                <small class="d-none" id="step4Stats">
+                                    <span class="text-success" id="step4Valid">0</span>/<span class="text-secondary" id="step4Total">0</span>
+                                </small>
+                            </li>
+                            <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step5">
+                                <div class="d-flex align-items-center">
+                                    <span class="spinner-border spinner-border-sm me-2 d-none" id="step5Spinner"></span>
+                                    <i class="bi bi-circle me-2 text-muted" id="step5Icon"></i>
+                                    <span>Tank ve yag hesaplari</span>
+                                </div>
+                                <small class="d-none" id="step5Stats"></small>
+                            </li>
+                            <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step6">
+                                <div class="d-flex align-items-center">
+                                    <span class="spinner-border spinner-border-sm me-2 d-none" id="step6Spinner"></span>
+                                    <i class="bi bi-circle me-2 text-muted" id="step6Icon"></i>
+                                    <span>Sonuclarin kaydedilmesi</span>
+                                </div>
+                                <small class="d-none" id="step6Stats"></small>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div id="resultSection" class="d-none">
+                        <hr>
+                        <div class="alert alert-success">
+                            <i class="bi bi-check-circle me-2"></i>
+                            Optimizasyon tamamlandi!
+                        </div>
+                        <div class="mb-3">
+                            <strong>Bulunan Sonuc Sayisi:</strong>
+                            <span id="resultCount">0</span>
+                        </div>
+                        <a href="#" id="viewResultsLink" class="btn btn-success">
+                            <i class="bi bi-eye me-1"></i>Sonuclari Gor
+                        </a>
+                    </div>
+
+                    <div id="errorSection" class="d-none">
+                        <hr>
+                        <div class="alert alert-danger">
+                            <i class="bi bi-x-circle me-2"></i>
+                            <span id="errorMessage">Hata olustu</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="idleSection">
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-hourglass" style="font-size: 3rem;"></i>
+                        <p class="mt-3">Optimizasyon baslatilmayi bekliyor...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Son Optimizasyonlar -->
+<div class="card mt-4">
+    <div class="card-header">
+        <i class="bi bi-clock-history me-2"></i>Son Optimizasyonlar
+    </div>
+    <div class="card-body">
+        {% if recent_results %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Transformator</th>
+                        <th>Tarih</th>
+                        <th>Sonuc Sayisi</th>
+                        <th>En Iyi Maliyet</th>
+                        <th>Islem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in recent_results %}
+                    <tr>
+                        <td>{{ r.transformer.name }}</td>
+                        <td>{{ r.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                        <td>{{ r.result_count }}</td>
+                        <td>{{ "%.2f"|format(r.best_cost) }} $</td>
+                        <td>
+                            <a href="{{ url_for('results.view', result_id=r.id) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center mb-0">Henuz optimizasyon yapilmamis.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const transformerData = {
+    {% for t in transformers %}
+    {{ t.id }}: {
+        power: "{{ t.s_kva }} kVA",
+        voltage: "{{ t.hv_voltage }}/{{ t.lv_voltage }} V",
+        loadLoss: "{{ t.load_loss_max }} W",
+        noLoadLoss: "{{ t.no_load_loss_max }} W",
+        winding: "{{ t.winding_material }}",
+        core: "{{ t.core_material }}"
+    },
+    {% endfor %}
+};
+
+document.getElementById('transformerId').addEventListener('change', function() {
+    const id = this.value;
+    const details = document.getElementById('transformerDetails');
+
+    if (id && transformerData[id]) {
+        const data = transformerData[id];
+        document.getElementById('detailPower').textContent = data.power;
+        document.getElementById('detailVoltage').textContent = data.voltage;
+        document.getElementById('detailLoadLoss').textContent = data.loadLoss;
+        document.getElementById('detailNoLoadLoss').textContent = data.noLoadLoss;
+        document.getElementById('detailWinding').textContent = data.winding;
+        document.getElementById('detailCore').textContent = data.core;
+        details.classList.remove('d-none');
+    } else {
+        details.classList.add('d-none');
+    }
+});
+
+let statusInterval;
+let startTime;
+let currentStepNum = 0;
+
+// Adim numaralari (progress degerlerine gore)
+const STEPS = {
+    10: 1,  // Nuve kombinasyonlari
+    25: 2,  // AG sargi
+    50: 3,  // YG sargi
+    70: 4,  // Nuve kayip
+    90: 5,  // Tank ve yag
+    95: 6   // Kaydetme
+};
+
+function resetUI() {
+    // Progress
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressPercent').textContent = '0%';
+    document.getElementById('currentStep').textContent = 'Baslatiliyor...';
+
+    // Stats
+    document.getElementById('remainingTime').textContent = '--:--';
+    document.getElementById('statCoresValid').textContent = '-';
+    document.getElementById('statCoresTotal').textContent = '-';
+    document.getElementById('statLVValid').textContent = '-';
+    document.getElementById('statLVTotal').textContent = '-';
+    document.getElementById('statHVValid').textContent = '-';
+    document.getElementById('statHVTotal').textContent = '-';
+
+    // Steps
+    for (let i = 1; i <= 6; i++) {
+        document.getElementById('step' + i + 'Spinner').classList.add('d-none');
+        document.getElementById('step' + i + 'Icon').className = 'bi bi-circle me-2 text-muted';
+        // Step stats gizle
+        const stepStats = document.getElementById('step' + i + 'Stats');
+        if (stepStats) stepStats.classList.add('d-none');
+    }
+
+    currentStepNum = 0;
+}
+
+function updateStep(stepNum, status) {
+    // status: 'pending', 'active', 'done'
+    const spinner = document.getElementById('step' + stepNum + 'Spinner');
+    const icon = document.getElementById('step' + stepNum + 'Icon');
+
+    if (status === 'active') {
+        spinner.classList.remove('d-none');
+        icon.classList.add('d-none');
+    } else if (status === 'done') {
+        spinner.classList.add('d-none');
+        icon.classList.remove('d-none');
+        icon.className = 'bi bi-check-circle-fill me-2 text-success';
+    } else {
+        spinner.classList.add('d-none');
+        icon.classList.remove('d-none');
+        icon.className = 'bi bi-circle me-2 text-muted';
+    }
+}
+
+function updateStepsFromProgress(progress) {
+    let newStep = 0;
+    for (const [threshold, step] of Object.entries(STEPS)) {
+        if (progress >= parseInt(threshold)) {
+            newStep = step;
+        }
+    }
+
+    // Onceki adimlari tamamla
+    for (let i = 1; i < newStep; i++) {
+        updateStep(i, 'done');
+    }
+
+    // Mevcut adimi aktif yap
+    if (newStep > 0) {
+        updateStep(newStep, 'active');
+    }
+
+    // Sonraki adimlari beklemede birak
+    for (let i = newStep + 1; i <= 6; i++) {
+        updateStep(i, 'pending');
+    }
+
+    currentStepNum = newStep;
+}
+
+document.getElementById('optimizeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const transformerId = document.getElementById('transformerId').value;
+    if (!transformerId) {
+        alert('Lutfen bir transformator secin!');
+        return;
+    }
+
+    // UI guncelle
+    document.getElementById('idleSection').classList.add('d-none');
+    document.getElementById('progressSection').classList.remove('d-none');
+    document.getElementById('resultSection').classList.add('d-none');
+    document.getElementById('errorSection').classList.add('d-none');
+    document.getElementById('startBtn').disabled = true;
+
+    resetUI();
+    startTime = new Date();
+    updateElapsedTime();
+
+    // Optimizasyonu baslat
+    fetch('/optimize/start', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ transformer_id: transformerId })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Durum kontrolu baslat
+            statusInterval = setInterval(checkStatus, 500);
+        } else {
+            showError(data.error || 'Baslatilamadi');
+        }
+    })
+    .catch(error => {
+        showError('Baglanti hatasi: ' + error.message);
+    });
+});
+
+function checkStatus() {
+    fetch('/optimize/status')
+    .then(response => response.json())
+    .then(data => {
+        updateElapsedTime();
+
+        if (data.status === 'running') {
+            const progress = data.progress || 0;
+            document.getElementById('progressBar').style.width = progress + '%';
+            document.getElementById('progressPercent').textContent = progress + '%';
+            document.getElementById('currentStep').textContent = data.message || 'Islem devam ediyor...';
+
+            // Adimlari guncelle
+            updateStepsFromProgress(progress);
+
+            // Istatistikleri guncelle (gecerli/toplam)
+            if (data.stats) {
+                if (data.stats.cores_valid !== undefined) {
+                    const coresTotal = data.stats.cores_total || (data.stats.cores_valid + data.stats.cores_invalid);
+                    document.getElementById('statCoresValid').textContent = data.stats.cores_valid.toLocaleString();
+                    document.getElementById('statCoresTotal').textContent = coresTotal.toLocaleString();
+                    // Step 1 stats
+                    document.getElementById('step1Valid').textContent = data.stats.cores_valid.toLocaleString();
+                    document.getElementById('step1Total').textContent = coresTotal.toLocaleString();
+                    document.getElementById('step1Stats').classList.remove('d-none');
+                }
+                if (data.stats.lv_valid !== undefined) {
+                    const lvTotal = data.stats.lv_total || (data.stats.lv_valid + data.stats.lv_invalid);
+                    document.getElementById('statLVValid').textContent = data.stats.lv_valid.toLocaleString();
+                    document.getElementById('statLVTotal').textContent = lvTotal.toLocaleString();
+                    // Step 2 stats
+                    document.getElementById('step2Valid').textContent = data.stats.lv_valid.toLocaleString();
+                    document.getElementById('step2Total').textContent = lvTotal.toLocaleString();
+                    document.getElementById('step2Stats').classList.remove('d-none');
+                }
+                if (data.stats.hv_valid !== undefined) {
+                    const hvTotal = data.stats.hv_total || (data.stats.hv_valid + data.stats.hv_invalid);
+                    document.getElementById('statHVValid').textContent = data.stats.hv_valid.toLocaleString();
+                    document.getElementById('statHVTotal').textContent = hvTotal.toLocaleString();
+                    // Step 3 stats
+                    document.getElementById('step3Valid').textContent = data.stats.hv_valid.toLocaleString();
+                    document.getElementById('step3Total').textContent = hvTotal.toLocaleString();
+                    document.getElementById('step3Stats').classList.remove('d-none');
+                }
+                // Step 4 - Nuve kayip stats
+                if (data.stats.core_loss_valid !== undefined) {
+                    const coreLossTotal = data.stats.core_loss_total || (data.stats.core_loss_valid + data.stats.core_loss_invalid);
+                    document.getElementById('step4Valid').textContent = data.stats.core_loss_valid.toLocaleString();
+                    document.getElementById('step4Total').textContent = coreLossTotal.toLocaleString();
+                    document.getElementById('step4Stats').classList.remove('d-none');
+                }
+            }
+
+            // Tahmini kalan sure
+            if (progress > 5) {
+                const elapsed = (new Date() - startTime) / 1000;
+                const total = elapsed / (progress / 100);
+                const remaining = Math.max(0, total - elapsed);
+                const mins = Math.floor(remaining / 60).toString().padStart(2, '0');
+                const secs = Math.floor(remaining % 60).toString().padStart(2, '0');
+                document.getElementById('remainingTime').textContent = mins + ':' + secs;
+            }
+
+        } else if (data.status === 'completed') {
+            clearInterval(statusInterval);
+            document.getElementById('progressBar').style.width = '100%';
+            document.getElementById('progressPercent').textContent = '100%';
+            document.getElementById('progressBar').classList.remove('progress-bar-animated');
+            document.getElementById('progressBar').classList.add('bg-success');
+            document.getElementById('currentStep').textContent = 'Optimizasyon tamamlandi!';
+            document.getElementById('remainingTime').textContent = '00:00';
+
+            // Tum adimlari tamamla
+            for (let i = 1; i <= 6; i++) {
+                updateStep(i, 'done');
+            }
+
+            // Istatistikleri guncelle (gecerli/toplam)
+            if (data.stats) {
+                if (data.stats.cores_valid !== undefined) {
+                    const coresTotal = data.stats.cores_total || (data.stats.cores_valid + data.stats.cores_invalid);
+                    document.getElementById('statCoresValid').textContent = data.stats.cores_valid.toLocaleString();
+                    document.getElementById('statCoresTotal').textContent = coresTotal.toLocaleString();
+                    document.getElementById('step1Valid').textContent = data.stats.cores_valid.toLocaleString();
+                    document.getElementById('step1Total').textContent = coresTotal.toLocaleString();
+                    document.getElementById('step1Stats').classList.remove('d-none');
+                }
+                if (data.stats.lv_valid !== undefined) {
+                    const lvTotal = data.stats.lv_total || (data.stats.lv_valid + data.stats.lv_invalid);
+                    document.getElementById('statLVValid').textContent = data.stats.lv_valid.toLocaleString();
+                    document.getElementById('statLVTotal').textContent = lvTotal.toLocaleString();
+                    document.getElementById('step2Valid').textContent = data.stats.lv_valid.toLocaleString();
+                    document.getElementById('step2Total').textContent = lvTotal.toLocaleString();
+                    document.getElementById('step2Stats').classList.remove('d-none');
+                }
+                if (data.stats.hv_valid !== undefined) {
+                    const hvTotal = data.stats.hv_total || (data.stats.hv_valid + data.stats.hv_invalid);
+                    document.getElementById('statHVValid').textContent = data.stats.hv_valid.toLocaleString();
+                    document.getElementById('statHVTotal').textContent = hvTotal.toLocaleString();
+                    document.getElementById('step3Valid').textContent = data.stats.hv_valid.toLocaleString();
+                    document.getElementById('step3Total').textContent = hvTotal.toLocaleString();
+                    document.getElementById('step3Stats').classList.remove('d-none');
+                }
+                // Step 4 - Nuve kayip stats
+                if (data.stats.core_loss_valid !== undefined) {
+                    const coreLossTotal = data.stats.core_loss_total || (data.stats.core_loss_valid + data.stats.core_loss_invalid);
+                    document.getElementById('step4Valid').textContent = data.stats.core_loss_valid.toLocaleString();
+                    document.getElementById('step4Total').textContent = coreLossTotal.toLocaleString();
+                    document.getElementById('step4Stats').classList.remove('d-none');
+                }
+            }
+
+            document.getElementById('resultSection').classList.remove('d-none');
+            document.getElementById('resultCount').textContent = data.result_count || 0;
+            document.getElementById('viewResultsLink').href = '/results/view/' + data.result_id;
+            document.getElementById('startBtn').disabled = false;
+
+        } else if (data.status === 'error') {
+            clearInterval(statusInterval);
+            showError(data.message || 'Bilinmeyen hata');
+        } else if (data.status === 'idle') {
+            // Henuz baslamadi, bekle
+        }
+    })
+    .catch(error => {
+        // Sessizce tekrar dene
+    });
+}
+
+function showError(message) {
+    clearInterval(statusInterval);
+    document.getElementById('errorSection').classList.remove('d-none');
+    document.getElementById('errorMessage').textContent = message;
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('progressBar').classList.remove('progress-bar-animated');
+    document.getElementById('progressBar').classList.add('bg-danger');
+}
+
+function updateElapsedTime() {
+    if (!startTime) return;
+
+    const now = new Date();
+    const diff = Math.floor((now - startTime) / 1000);
+    const minutes = Math.floor(diff / 60).toString().padStart(2, '0');
+    const seconds = (diff % 60).toString().padStart(2, '0');
+    document.getElementById('elapsedTime').textContent = minutes + ':' + seconds;
+}
+
+setInterval(updateElapsedTime, 1000);
+
+// Sayfa yuklendiginde auto_start parametresini kontrol et
+document.addEventListener('DOMContentLoaded', function() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const autoStartResultId = urlParams.get('auto_start');
+
+    if (autoStartResultId) {
+        // URL'den parametreyi temizle
+        window.history.replaceState({}, document.title, window.location.pathname);
+
+        // Progress panelini goster
+        document.getElementById('progressCard').classList.remove('d-none');
+        document.getElementById('startBtn').disabled = true;
+        startTime = new Date();
+        resetProgress();
+
+        // Status polling'i baslat
+        currentResultId = parseInt(autoStartResultId);
+        statusInterval = setInterval(checkStatus, 1000);
+    }
+});
+</script>
+{% endblock %}

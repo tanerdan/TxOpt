@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Transformator Listesi - Tx Optimizer{% endblock %}
+{% block page_title %}Transformator Parametreleri{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-list-ul me-2"></i>Transformator Listesi</span>
+        <div>
+            <a href="{{ url_for('parameters.upload') }}" class="btn btn-outline-secondary btn-sm me-2">
+                <i class="bi bi-upload me-1"></i>Excel Yukle
+            </a>
+            <a href="{{ url_for('parameters.new') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-circle me-1"></i>Yeni Ekle
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        {% if transformers %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Isim</th>
+                        <th>Um (kV)</th>
+                        <th>Guc (kVA)</th>
+                        <th>uk (%)</th>
+                        <th>Yuk Kaybi (W)</th>
+                        <th>Bosta Kayip (W)</th>
+                        <th>Sargi</th>
+                        <th>Durum</th>
+                        <th>Islemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in transformers %}
+                    <tr>
+                        <td><strong>{{ t.name }}</strong></td>
+                        <td>{{ t.um_kv }}</td>
+                        <td>{{ t.s_kva }}</td>
+                        <td>{{ t.uk_percent }}</td>
+                        <td>{{ t.load_loss_max }}</td>
+                        <td>{{ t.no_load_loss_max }}</td>
+                        <td>{{ t.winding_material }}</td>
+                        <td>
+                            {% if t.is_optimized %}
+                                <span class="badge bg-success">Optimize Edildi</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Bekliyor</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('parameters.edit', id=t.id) }}" class="btn btn-sm btn-outline-primary" title="Duzenle">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <form action="{{ url_for('parameters.delete', id=t.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Silmek istediginizden emin misiniz?')">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
+            <p class="text-muted mt-3">Henuz transformator eklenmemis.</p>
+            <a href="{{ url_for('parameters.new') }}" class="btn btn-primary">
+                <i class="bi bi-plus-circle me-1"></i>Ilk Transformatoru Ekle
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Duzenle' if transformer else 'Yeni' }} Transformator - Tx Optimizer{% endblock %}
+{% block page_title %}{{ 'Transformator Duzenle' if transformer else 'Yeni Transformator Ekle' }}{% endblock %}
+
+{% block content %}
+<form method="POST" action="">
+    <div class="row g-4">
+        <!-- Grup 1: Transformator Spesifikasyonlari -->
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <i class="bi bi-lightning-charge me-2"></i>Transformator Spesifikasyonlari
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Tanimlayici Isim</label>
+                        <input type="text" name="name" class="form-control" required
+                               value="{{ transformer.name if transformer else '' }}"
+                               placeholder="ornegin: tx_36kV_160kVA">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Sistem Gerilimi (Um)</label>
+                            <div class="input-group">
+                                <input type="number" step="0.1" name="um_kv" class="form-control" required
+                                       value="{{ transformer.um_kv if transformer else 36 }}">
+                                <span class="input-group-text">kV</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Guc (S)</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="s_kva" class="form-control" required
+                                       value="{{ transformer.s_kva if transformer else 160 }}">
+                                <span class="input-group-text">kVA</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">YG Gerilimi</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="hv_voltage" class="form-control" required
+                                       value="{{ transformer.hv_voltage if transformer else 33000 }}">
+                                <span class="input-group-text">V</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">AG Gerilimi</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="lv_voltage" class="form-control" required
+                                       value="{{ transformer.lv_voltage if transformer else 400 }}">
+                                <span class="input-group-text">V</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Frekans</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="f_hz" class="form-control" required
+                                       value="{{ transformer.f_hz if transformer else 50 }}">
+                                <span class="input-group-text">Hz</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Kisa Devre Empedansi (uk)</label>
+                            <div class="input-group">
+                                <input type="number" step="0.1" name="uk_percent" class="form-control" required
+                                       value="{{ transformer.uk_percent if transformer else 4.5 }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grup 2: Kayip Limitleri -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-danger text-white">
+                    <i class="bi bi-thermometer-half me-2"></i>Kayip Limitleri
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Maksimum Yuk Kaybi</label>
+                        <div class="input-group">
+                            <input type="number" step="1" name="load_loss_max" class="form-control" required
+                                   value="{{ transformer.load_loss_max if transformer else 1925 }}">
+                            <span class="input-group-text">W</span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Maksimum Bosta Kayip</label>
+                        <div class="input-group">
+                            <input type="number" step="1" name="no_load_loss_max" class="form-control" required
+                                   value="{{ transformer.no_load_loss_max if transformer else 208 }}">
+                            <span class="input-group-text">W</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grup 4: Malzeme Secimi -->
+            <div class="card mt-4">
+                <div class="card-header bg-info text-white">
+                    <i class="bi bi-box me-2"></i>Malzeme Secimi
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Sargi Malzemesi</label>
+                        <select name="winding_material" class="form-select" required>
+                            <option value="Al" {{ 'selected' if (transformer and transformer.winding_material == 'Al') else '' }}>Aluminyum (Al)</option>
+                            <option value="Cu" {{ 'selected' if (transformer and transformer.winding_material == 'Cu') else '' }}>Bakir (Cu)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Nuve Malzemeleri</label>
+                        <div class="alert alert-info mb-2 py-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Optimizasyon sirasinda <strong>tum aktif nuve malzemeleri</strong> taranir.
+                            <a href="{{ url_for('settings.core_materials') }}" class="alert-link">Ayarlar</a> sayfasindan aktif malzemeleri yonetebilirsiniz.
+                        </div>
+                        <div class="small">
+                            <strong>Aktif malzemeler:</strong>
+                            {% for mat in core_materials %}
+                                {% if mat.is_active %}
+                                <span class="badge bg-secondary me-1">{{ mat.display_name }}</span>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        <!-- Gizli alan - uyumluluk icin -->
+                        <input type="hidden" name="core_material" value="{{ transformer.core_material if transformer else 'CRGO_27110' }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grup 3: Sicaklik Limitleri -->
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-warning">
+                    <i class="bi bi-thermometer-sun me-2"></i>Sicaklik Limitleri
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Ortam Sicakligi</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="ambient_temp" class="form-control" required
+                                       value="{{ transformer.ambient_temp if transformer else 40 }}">
+                                <span class="input-group-text">C</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Ort. Sargi Sicaklik Artisi</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="w_rise_ave" class="form-control" required
+                                       value="{{ transformer.w_rise_ave if transformer else 65 }}">
+                                <span class="input-group-text">K</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Hot-Spot Sicaklik Artisi</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="w_rise_hs" class="form-control" required
+                                       value="{{ transformer.w_rise_hs if transformer else 78 }}">
+                                <span class="input-group-text">K</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Ust Yag Sicaklik Artisi</label>
+                            <div class="input-group">
+                                <input type="number" step="1" name="oil_rise_top" class="form-control" required
+                                       value="{{ transformer.oil_rise_top if transformer else 60 }}">
+                                <span class="input-group-text">K</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="d-flex justify-content-end mt-4 gap-2">
+        <a href="{{ url_for('parameters.index') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-x-circle me-1"></i>Iptal
+        </a>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-circle me-1"></i>{{ 'Guncelle' if transformer else 'Kaydet' }}
+        </button>
+    </div>
+</form>
+{% endblock %}

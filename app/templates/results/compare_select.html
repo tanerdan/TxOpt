@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Karsilastirma Secimi - Tx Optimizer{% endblock %}
+{% block page_title %}Sonuc Karsilastirma{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-arrows-angle-expand me-2"></i>Karsilastirilacak Sonuclari Secin
+    </div>
+    <div class="card-body">
+        <form action="{{ url_for('results.compare') }}" method="GET">
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle me-2"></i>
+                En az 2, en fazla 4 sonuc secebilirsiniz.
+            </div>
+
+            {% if results %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">Sec</th>
+                            <th>Transformator</th>
+                            <th>Tarih</th>
+                            <th>Sonuc Sayisi</th>
+                            <th>En Iyi Maliyet</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in results %}
+                        <tr>
+                            <td>
+                                <div class="form-check">
+                                    <input type="checkbox" name="ids" value="{{ r.id }}"
+                                           class="form-check-input compare-checkbox">
+                                </div>
+                            </td>
+                            <td>
+                                <strong>{{ r.transformer.name }}</strong>
+                                <br><small class="text-muted">{{ r.transformer.s_kva }} kVA, {{ r.transformer.um_kv }} kV</small>
+                            </td>
+                            <td>{{ r.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                            <td>
+                                <span class="badge bg-primary">{{ r.result_count }}</span>
+                            </td>
+                            <td>
+                                <strong class="text-success">{{ "%.2f"|format(r.best_cost) }} $</strong>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between mt-4">
+                <a href="{{ url_for('results.index') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left me-1"></i>Geri
+                </a>
+                <button type="submit" class="btn btn-primary" id="compareBtn" disabled>
+                    <i class="bi bi-arrows-angle-expand me-1"></i>Karsilastir
+                </button>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+                <p class="mt-3 text-muted">Karsilastirilacak sonuc bulunmuyor.</p>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const checkboxes = document.querySelectorAll('.compare-checkbox');
+const compareBtn = document.getElementById('compareBtn');
+
+checkboxes.forEach(cb => {
+    cb.addEventListener('change', updateButtonState);
+});
+
+function updateButtonState() {
+    const checkedCount = document.querySelectorAll('.compare-checkbox:checked').length;
+    compareBtn.disabled = checkedCount < 2 || checkedCount > 4;
+
+    if (checkedCount > 4) {
+        alert('En fazla 4 sonuc secebilirsiniz!');
+        event.target.checked = false;
+    }
+}
+</script>
+{% endblock %}

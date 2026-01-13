@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Malzeme Fiyatlari - Tx Optimizer{% endblock %}
+{% block page_title %}Malzeme Fiyatlari{% endblock %}
+
+{% block content %}
+<form method="POST" action="{{ url_for('settings.update_prices') }}">
+    <div class="row g-4">
+        <!-- Iletken Fiyatlari -->
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <i class="bi bi-lightning me-2"></i>Iletken Fiyatlari
+                </div>
+                <div class="card-body">
+                    {% for price in iletken %}
+                    <div class="mb-3">
+                        <label class="form-label">{{ price.display_name }}</label>
+                        <div class="input-group">
+                            <input type="number" step="0.01" name="price_{{ price.id }}"
+                                   class="form-control" value="{{ price.value }}">
+                            <span class="input-group-text">{{ price.unit }}</span>
+                        </div>
+                        <small class="text-muted">{{ price.description }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Izolasyon Fiyatlari -->
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header bg-success text-white">
+                    <i class="bi bi-layers me-2"></i>Izolasyon Fiyatlari
+                </div>
+                <div class="card-body">
+                    {% for price in izolasyon %}
+                    <div class="mb-3">
+                        <label class="form-label">{{ price.display_name }}</label>
+                        <div class="input-group">
+                            <input type="number" step="0.01" name="price_{{ price.id }}"
+                                   class="form-control" value="{{ price.value }}">
+                            <span class="input-group-text">{{ price.unit }}</span>
+                        </div>
+                        <small class="text-muted">{{ price.description }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Diger Fiyatlar -->
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header bg-warning">
+                    <i class="bi bi-box me-2"></i>Diger Malzemeler
+                </div>
+                <div class="card-body">
+                    {% for price in diger %}
+                    <div class="mb-3">
+                        <label class="form-label">{{ price.display_name }}</label>
+                        <div class="input-group">
+                            <input type="number" step="0.01" name="price_{{ price.id }}"
+                                   class="form-control" value="{{ price.value }}">
+                            <span class="input-group-text">{{ price.unit }}</span>
+                        </div>
+                        <small class="text-muted">{{ price.description }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end mt-4">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-circle me-1"></i>Kaydet
+        </button>
+    </div>
+</form>
+{% endblock %}

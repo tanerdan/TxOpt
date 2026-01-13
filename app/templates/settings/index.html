@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Ayarlar - Tx Optimizer{% endblock %}
+{% block page_title %}Ayarlar{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-4">
+        <a href="{{ url_for('settings.prices') }}" class="text-decoration-none">
+            <div class="card h-100 hover-shadow">
+                <div class="card-body text-center py-4">
+                    <i class="bi bi-currency-dollar text-primary" style="font-size: 3rem;"></i>
+                    <h5 class="mt-3">Malzeme Fiyatlari</h5>
+                    <p class="text-muted small mb-0">LME fiyatlari, izolasyon, yag ve tank maliyetleri</p>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-md-4">
+        <a href="{{ url_for('settings.core_materials') }}" class="text-decoration-none">
+            <div class="card h-100 hover-shadow">
+                <div class="card-body text-center py-4">
+                    <i class="bi bi-box text-success" style="font-size: 3rem;"></i>
+                    <h5 class="mt-3">Nuve Malzemeleri</h5>
+                    <p class="text-muted small mb-0">CRGO ve JGSE malzeme fiyatlari ve kayip egrileri</p>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-md-4">
+        <a href="{{ url_for('settings.constants') }}" class="text-decoration-none">
+            <div class="card h-100 hover-shadow">
+                <div class="card-body text-center py-4">
+                    <i class="bi bi-sliders text-warning" style="font-size: 3rem;"></i>
+                    <h5 class="mt-3">Hesaplama Sabitleri</h5>
+                    <p class="text-muted small mb-0">Bmax, G limitleri, iletken ozellikleri</p>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-md-4">
+        <a href="{{ url_for('settings.structural') }}" class="text-decoration-none">
+            <div class="card h-100 hover-shadow">
+                <div class="card-body text-center py-4">
+                    <i class="bi bi-diagram-3 text-info" style="font-size: 3rem;"></i>
+                    <h5 class="mt-3">Yapisal Parametreler</h5>
+                    <p class="text-muted small mb-0">Um'ye gore a, g, gp, Kf, Kr degerleri</p>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-md-4">
+        <a href="{{ url_for('settings.ranges') }}" class="text-decoration-none">
+            <div class="card h-100 hover-shadow">
+                <div class="card-body text-center py-4">
+                    <i class="bi bi-arrows-expand text-danger" style="font-size: 3rem;"></i>
+                    <h5 class="mt-3">Tarama Araliklari</h5>
+                    <p class="text-muted small mb-0">Nuve, sarim, akim yogunlugu araliklari</p>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hover-shadow:hover {
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+        transform: translateY(-2px);
+        transition: all 0.3s;
+    }
+</style>
+{% endblock %}

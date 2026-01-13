@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+
+{% block title %}Sonuc Detayi - Tx Optimizer{% endblock %}
+{% block page_title %}Sonuc Detayi{% endblock %}
+
+{% block extra_css %}
+<style>
+.result-table th {
+    background-color: #f8f9fa;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.highlight-row {
+    background-color: #fff3cd !important;
+}
+.table-container {
+    max-height: 600px;
+    overflow-y: auto;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Ozet Bilgi -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h5 class="card-title">Transformator</h5>
+                <h3>{{ result.transformer.name }}</h3>
+                <small>{{ result.transformer.s_kva }} kVA</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <h5 class="card-title">Sonuc Sayisi</h5>
+                <h3>{{ result.result_count }}</h3>
+                <small>gecerli tasarim</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body text-center">
+                <h5 class="card-title">En Iyi Maliyet</h5>
+                <h3>{{ "%.2f"|format(result.best_cost) }} $</h3>
+                <small>minimum</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <h5 class="card-title">Tarih ve Saat</h5>
+                <h3>{{ result.created_at.strftime('%d.%m.%Y') }}</h3>
+                <small>{{ result.created_at.strftime('%H:%M:%S') }}</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Butonlar -->
+<div class="d-flex gap-2 mb-4">
+    <a href="{{ url_for('results.index') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Geri
+    </a>
+    <a href="{{ url_for('results.download_csv', result_id=result.id) }}" class="btn btn-success">
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV Indir
+    </a>
+    <a href="{{ url_for('results.download_excel', result_id=result.id) }}" class="btn btn-info">
+        <i class="bi bi-file-earmark-excel me-1"></i>Excel Indir
+    </a>
+</div>
+
+<!-- Optimizasyon Ayarlari -->
+{% if opt_settings %}
+<div class="card mb-4">
+    <div class="card-header bg-secondary text-white">
+        <i class="bi bi-gear me-2"></i>Optimizasyon Ayarlari
+    </div>
+    <div class="card-body">
+        <div class="row">
+            {% if opt_settings.tarama_araliklari %}
+            <div class="col-md-6">
+                <h6><i class="bi bi-arrows-expand me-1"></i>Tarama Araliklari</h6>
+                <table class="table table-sm">
+                    <thead>
+                        <tr><th>Parametre</th><th>Min</th><th>Max</th><th>Adim</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for name, vals in opt_settings.tarama_araliklari.items() %}
+                        <tr>
+                            <td>{{ name }}</td>
+                            <td>{{ vals.min }}</td>
+                            <td>{{ vals.max }}</td>
+                            <td>{{ vals.step }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            <div class="col-md-6">
+                {% if opt_settings.malzeme_fiyatlari %}
+                <h6><i class="bi bi-currency-dollar me-1"></i>Malzeme Fiyatlari</h6>
+                <table class="table table-sm">
+                    <tbody>
+                        {% for name, val in opt_settings.malzeme_fiyatlari.items() %}
+                        <tr><td>{{ name }}</td><td><strong>{{ val }}</strong> $/ton</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+
+                {% if opt_settings.hesaplama_sabitleri %}
+                <h6 class="mt-3"><i class="bi bi-calculator me-1"></i>Hesaplama Sabitleri</h6>
+                <table class="table table-sm">
+                    <tbody>
+                        {% for name, val in opt_settings.hesaplama_sabitleri.items() %}
+                        <tr><td>{{ name }}</td><td><strong>{{ val }}</strong></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+
+                {% if opt_settings.nuve_malzemeleri %}
+                <h6 class="mt-3"><i class="bi bi-box me-1"></i>Nuve Malzemeleri</h6>
+                <div>
+                    {% for mat in opt_settings.nuve_malzemeleri %}
+                    <span class="badge bg-primary me-1">{{ mat }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Onerilen Ince Ayarlar -->
+{% if suggested_settings and suggested_settings.keys()|list|length > 1 %}
+<div class="card mb-4">
+    <div class="card-header bg-success text-white">
+        <i class="bi bi-lightbulb me-2"></i>Onerilen Ince Ayarlar
+        <small class="ms-2">(Ilk 100 sonuca gore)</small>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info py-2 mb-3">
+            <i class="bi bi-info-circle me-2"></i>
+            <strong>Guvenli Daralma:</strong> En iyi 100 sonuctaki deger araligina guvenlik marji eklenerek hesaplandi.
+            Bu ayarlarla en iyi sonucu kacirma riski minimumdur.
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Parametre</th>
+                        <th>Mevcut Aralik</th>
+                        <th>Veri Araligi (Top 100)</th>
+                        <th>Onerilen Aralik</th>
+                        <th>Deger Sayisi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for param_name, param_data in suggested_settings.items() %}
+                    {% if param_name != '_total_combinations' %}
+                    <tr>
+                        <td><strong>{{ param_name }}</strong></td>
+                        <td>
+                            <span class="text-muted">
+                                {{ param_data.current.min }} - {{ param_data.current.max }}
+                                <small>(adim: {{ param_data.current.step }})</small>
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">
+                                {{ param_data.data_range.min }} - {{ param_data.data_range.max }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="text-success fw-bold">
+                                {{ param_data.suggested.min }} - {{ param_data.suggested.max }}
+                            </span>
+                            <small class="text-muted">(adim: {{ param_data.suggested.step }})</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-primary">{{ param_data.count }}</span>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="alert alert-warning py-2 mb-0">
+                    <i class="bi bi-calculator me-2"></i>
+                    <strong>Tahmini Kombinasyon:</strong>
+                    <span class="fs-5">{{ "{:,}".format(suggested_settings._total_combinations|int) }}</span>
+                </div>
+            </div>
+            <div class="col-md-6 text-end">
+                <button class="btn btn-outline-secondary" onclick="copySuggestedSettings()">
+                    <i class="bi bi-clipboard me-1"></i>Kopyala
+                </button>
+                <button class="btn btn-success ms-2" onclick="startWithSuggestedSettings()" id="startSuggestedBtn">
+                    <i class="bi bi-play-fill me-1"></i>Bu Ayarlarla Optimizasyon Baslat
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copySuggestedSettings() {
+    const settings = {
+        {% for param_name, param_data in suggested_settings.items() %}
+        {% if param_name != '_total_combinations' %}
+        '{{ param_name }}': {
+            min: {{ param_data.suggested.min }},
+            max: {{ param_data.suggested.max }},
+            step: {{ param_data.suggested.step }}
+        },
+        {% endif %}
+        {% endfor %}
+    };
+
+    const text = Object.entries(settings).map(([k, v]) =>
+        `${k}: min=${v.min}, max=${v.max}, adim=${v.step}`
+    ).join('\n');
+
+    navigator.clipboard.writeText(text).then(() => {
+        alert('Onerilen ayarlar panoya kopyalandi!');
+    });
+}
+
+function startWithSuggestedSettings() {
+    const btn = document.getElementById('startSuggestedBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Baslatiliyor...';
+
+    const suggestedRanges = {
+        {% for param_name, param_data in suggested_settings.items() %}
+        {% if param_name != '_total_combinations' %}
+        '{{ param_name }}': {
+            min: {{ param_data.suggested.min }},
+            max: {{ param_data.suggested.max }},
+            step: {{ param_data.suggested.step }}
+        },
+        {% endif %}
+        {% endfor %}
+    };
+
+    // Once ayarlari kaydet, sonra optimizasyonu baslat
+    fetch('{{ url_for("optimize.start_with_settings") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            transformer_id: {{ result.transformer.id }},
+            suggested_ranges: suggestedRanges
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Optimizasyon sayfasina yonlendir
+            window.location.href = '{{ url_for("optimize.index") }}?auto_start=' + data.result_id;
+        } else {
+            alert('Hata: ' + data.error);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Bu Ayarlarla Optimizasyon Baslat';
+        }
+    })
+    .catch(error => {
+        alert('Baglanti hatasi: ' + error);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Bu Ayarlarla Optimizasyon Baslat';
+    });
+}
+</script>
+{% endif %}
+
+<!-- En Iyi Sonuclar -->
+<div class="card mb-4">
+    <div class="card-header bg-warning text-dark">
+        <i class="bi bi-star-fill me-2"></i>En Iyi 10 Sonuc (Maliyet Sirali)
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover result-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>b (T)</th>
+                        <th>J_lv (A/mm2)</th>
+                        <th>J_hv (A/mm2)</th>
+                        <th>core_a (mm)</th>
+                        <th>core_b (mm)</th>
+                        <th>Yuk K. (W)</th>
+                        <th>Bosta K. (W)</th>
+                        <th>Maliyet ($)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in top_results %}
+                    <tr class="{{ 'highlight-row' if loop.index == 1 else '' }}">
+                        <td><strong>{{ loop.index }}</strong></td>
+                        <td>{{ "%.3f"|format(row.Bt) }}</td>
+                        <td>{{ "%.2f"|format(row.J_lv) }}</td>
+                        <td>{{ "%.2f"|format(row.J_hv) }}</td>
+                        <td>{{ "%.1f"|format(row.D) }}</td>
+                        <td>{{ "%.1f"|format(row.d) }}</td>
+                        <td>{{ "%.1f"|format(row.load_loss) }}</td>
+                        <td>{{ "%.1f"|format(row.no_load_loss) }}</td>
+                        <td><strong>{{ "%.2f"|format(row.total_cost) }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Tum Sonuclar -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-table me-2"></i>Ilk 100 Sonuc (Maliyet Sirali)</span>
+        <span class="badge bg-secondary">{{ result.result_count }} kayit</span>
+    </div>
+    <div class="card-body">
+        <div class="table-container">
+            <table class="table table-sm table-striped result-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>b (T)</th>
+                        <th>J_lv (A/mm2)</th>
+                        <th>J_hv (A/mm2)</th>
+                        <th>core_a (mm)</th>
+                        <th>core_b (mm)</th>
+                        <th>Yuk K. (W)</th>
+                        <th>Bosta K. (W)</th>
+                        <th>Maliyet ($)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in all_results %}
+                    <tr class="{{ 'highlight-row' if loop.index == 1 else '' }}">
+                        <td>{{ loop.index }}</td>
+                        <td>{{ "%.3f"|format(row.Bt) }}</td>
+                        <td>{{ "%.2f"|format(row.J_lv) }}</td>
+                        <td>{{ "%.2f"|format(row.J_hv) }}</td>
+                        <td>{{ "%.1f"|format(row.D) }}</td>
+                        <td>{{ "%.1f"|format(row.d) }}</td>
+                        <td>{{ "%.1f"|format(row.load_loss) }}</td>
+                        <td>{{ "%.1f"|format(row.no_load_loss) }}</td>
+                        <td><strong>{{ "%.2f"|format(row.total_cost) }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Grafikler -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-graph-up me-2"></i>Maliyet Dagilimi
+            </div>
+            <div class="card-body">
+                <canvas id="costChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-pie-chart me-2"></i>Kayip Dagilimi (En Iyi Sonuc)
+            </div>
+            <div class="card-body">
+                <canvas id="lossChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Maliyet Histogrami - TUM GECERLI COZUMLER
+const costs = {{ all_costs | tojson }};
+const costBins = {};
+const binSize = 50;
+
+costs.forEach(c => {
+    const bin = Math.floor(c / binSize) * binSize;
+    costBins[bin] = (costBins[bin] || 0) + 1;
+});
+
+const sortedBins = Object.keys(costBins).sort((a, b) => a - b);
+const costLabels = sortedBins.map(b => b + '-' + (parseInt(b) + binSize));
+const costData = sortedBins.map(b => costBins[b]);
+
+new Chart(document.getElementById('costChart'), {
+    type: 'bar',
+    data: {
+        labels: costLabels,
+        datasets: [{
+            label: 'Tasarim Sayisi',
+            data: costData,
+            backgroundColor: 'rgba(54, 162, 235, 0.7)',
+            borderColor: 'rgba(54, 162, 235, 1)',
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: {
+                display: true,
+                text: 'Maliyet Araligina Gore Tasarim Sayisi - Tum ' + costs.length + ' Cozum ($)'
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+
+// Kayip Pie Chart
+{% if top_results %}
+const bestResult = {
+    loadLoss: {{ top_results[0].load_loss }},
+    noLoadLoss: {{ top_results[0].no_load_loss }}
+};
+
+new Chart(document.getElementById('lossChart'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Yuk Kaybi (W)', 'Bosta Kayip (W)'],
+        datasets: [{
+            data: [bestResult.loadLoss, bestResult.noLoadLoss],
+            backgroundColor: [
+                'rgba(255, 99, 132, 0.7)',
+                'rgba(75, 192, 192, 0.7)'
+            ],
+            borderColor: [
+                'rgba(255, 99, 132, 1)',
+                'rgba(75, 192, 192, 1)'
+            ],
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: {
+                display: true,
+                text: 'En Iyi Tasarim Kayip Dagilimi'
+            },
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

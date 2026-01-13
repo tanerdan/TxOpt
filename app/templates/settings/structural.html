@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Yapisal Parametreler - Tx Optimizer{% endblock %}
+{% block page_title %}Yapisal Parametreler (Um'ye Gore){% endblock %}
+
+{% block content %}
+<div class="alert alert-info">
+    <i class="bi bi-info-circle me-2"></i>
+    Bu parametreler sistem gerilimine (Um) gore degisir. Her gerilim seviyesi icin farkli degerler tanimlanabilir.
+</div>
+
+<form method="POST" action="{{ url_for('settings.update_structural') }}">
+    <div class="card">
+        <div class="card-header">
+            <i class="bi bi-lightning me-2"></i>Gerilim Seviyelerine Gore Parametreler
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Um (kV)</th>
+                            <th>a (mm)</th>
+                            <th>g (mm)</th>
+                            <th>gp (mm)</th>
+                            <th>alpha</th>
+                            <th>beta</th>
+                            <th>kf</th>
+                            <th>kr</th>
+                            <th>k1</th>
+                            <th>u (mm)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for param in params %}
+                        <tr>
+                            <td>
+                                <strong>{{ param.um_kv }}</strong>
+                                <input type="hidden" name="id_{{ loop.index }}" value="{{ param.id }}">
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" name="a_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.a }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" name="g_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.g }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" name="gp_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.gp }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="alpha_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.alpha }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="beta_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.beta }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="kf_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.kf }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="kr_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.kr }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.001" name="k1_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.k1 }}" style="width: 70px;">
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" name="u_{{ param.id }}"
+                                       class="form-control form-control-sm" value="{{ param.u }}" style="width: 70px;">
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end mt-4">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-circle me-1"></i>Kaydet
+        </button>
+    </div>
+</form>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <i class="bi bi-question-circle me-2"></i>Parametre Aciklamalari
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-2">a</dt>
+            <dd class="col-sm-10">Nuve ile AG sargisi arasi mesafe (mm)</dd>
+
+            <dt class="col-sm-2">g</dt>
+            <dd class="col-sm-10">AG ile YG sargisi arasi mesafe (mm)</dd>
+
+            <dt class="col-sm-2">gp</dt>
+            <dd class="col-sm-10">YG sargisi dis mesafe (mm)</dd>
+
+            <dt class="col-sm-2">alpha</dt>
+            <dd class="col-sm-10">AG sargisi doluluk orani</dd>
+
+            <dt class="col-sm-2">beta</dt>
+            <dd class="col-sm-10">YG sargisi doluluk orani</dd>
+
+            <dt class="col-sm-2">kf</dt>
+            <dd class="col-sm-10">Nuve doluluk faktoru</dd>
+
+            <dt class="col-sm-2">kr</dt>
+            <dd class="col-sm-10">Rogowski faktoru</dd>
+
+            <dt class="col-sm-2">k1</dt>
+            <dd class="col-sm-10">Duzeltme katsayisi</dd>
+
+            <dt class="col-sm-2">u</dt>
+            <dd class="col-sm-10">Sac paketi ile boyunduruk arasi mesafe (mm)</dd>
+        </dl>
+    </div>
+</div>
+{% endblock %}
