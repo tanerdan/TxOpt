@@ -445,3 +445,44 @@ def compare_select():
         OptimizationResult.created_at.desc()).all()
     results = [ResultWrapper(r) for r in results_raw]
     return render_template('results/compare_select.html', results=results)
+
+
+@results_bp.route('/design/<int:result_id>/<int:row_index>')
+def design(result_id, row_index):
+    """Detay dizayn sayfasi - Tab yapisi ile parametreleri goster/duzenle"""
+    result = OptimizationResult.query.get_or_404(result_id)
+
+    if not result.result_file or not os.path.exists(result.result_file):
+        return "Sonuc dosyasi bulunamadi", 404
+
+    try:
+        # CSV'den veri oku
+        df = pd.read_csv(result.result_file, sep=';', decimal=',')
+
+        # Maliyete gore sirala
+        if 'total_Tx_cost' in df.columns:
+            df = df.sort_values('total_Tx_cost')
+
+        # Satir index kontrolu
+        if row_index >= len(df):
+            row_index = 0
+
+        # Secilen satirin verilerini al
+        row_data = df.iloc[row_index].to_dict()
+
+        # NaN degerleri temizle
+        for key, value in row_data.items():
+            if pd.isna(value):
+                row_data[key] = 0
+
+        # Transformer bilgileri
+        transformer = result.transformer
+
+        return render_template('results/design.html',
+                              result=result,
+                              transformer=transformer,
+                              row_data=row_data,
+                              row_index=row_index)
+
+    except Exception as e:
+        return f"Veri okuma hatasi: {str(e)}", 500

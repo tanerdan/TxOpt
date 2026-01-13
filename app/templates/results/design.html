@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block title %}Detay Dizayn - {{ transformer.name }}{% endblock %}
+{% block page_title %}Detay Dizayn #{{ row_index + 1 }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.param-table td:first-child {
+    font-weight: 500;
+    width: 50%;
+}
+.param-table td:last-child {
+    text-align: right;
+}
+.param-input {
+    max-width: 120px;
+    text-align: right;
+}
+.section-title {
+    border-bottom: 2px solid #dee2e6;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
+}
+.nav-tabs .nav-link {
+    color: #495057;
+}
+.nav-tabs .nav-link.active {
+    font-weight: 600;
+}
+.summary-card {
+    border-left: 4px solid;
+}
+.summary-card.cost { border-left-color: #28a745; }
+.summary-card.loss { border-left-color: #dc3545; }
+.summary-card.weight { border-left-color: #007bff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Ust Bilgi -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="mb-1">{{ transformer.name }}</h4>
+                        <span class="badge bg-primary me-2">{{ transformer.s_kva }} kVA</span>
+                        <span class="badge bg-secondary me-2">{{ transformer.v1_kv }}/{{ transformer.v2_kv }} kV</span>
+                        <span class="badge bg-info">Sira: #{{ row_index + 1 }}</span>
+                    </div>
+                    <div class="text-end">
+                        <a href="{{ url_for('results.view', result_id=result.id) }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-1"></i>Sonuclara Don
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center py-3">
+                <small>Toplam Maliyet</small>
+                <h3 class="mb-0">{{ "%.2f"|format(row_data.total_Tx_cost) }} $</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab Yapisi -->
+<div class="card">
+    <div class="card-header p-0">
+        <ul class="nav nav-tabs card-header-tabs" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-trafo" type="button">
+                    <i class="bi bi-lightning-charge me-1"></i>Transformator
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-nuve" type="button">
+                    <i class="bi bi-box me-1"></i>Nuve
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ag" type="button">
+                    <i class="bi bi-circle me-1"></i>AG Sargi
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-yg" type="button">
+                    <i class="bi bi-circle-fill me-1"></i>YG Sargi
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-tank" type="button">
+                    <i class="bi bi-box-seam me-1"></i>Tank
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-maliyet" type="button">
+                    <i class="bi bi-currency-dollar me-1"></i>Maliyet
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card-body">
+        <div class="tab-content">
+            <!-- Tab 1: Transformator Ozellikleri -->
+            <div class="tab-pane fade show active" id="tab-trafo">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-info-circle me-2"></i>Genel Bilgiler</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Transformator Adi</td><td>{{ transformer.name }}</td></tr>
+                            <tr><td>Guc</td><td>{{ transformer.s_kva }} kVA</td></tr>
+                            <tr><td>YG Gerilimi</td><td>{{ transformer.v1_kv }} kV</td></tr>
+                            <tr><td>AG Gerilimi</td><td>{{ transformer.v2_kv }} kV</td></tr>
+                            <tr><td>Frekans</td><td>{{ transformer.freq_hz|default(50) }} Hz</td></tr>
+                            <tr><td>Faz Sayisi</td><td>{{ transformer.phase|default(3) }}</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-bar-chart me-2"></i>Performans Ozeti</h5>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <div class="card summary-card loss">
+                                    <div class="card-body py-2">
+                                        <small class="text-muted">Yuk Kaybi</small>
+                                        <h5 class="mb-0">{{ "%.1f"|format(row_data['Load Loss Total']|default(0)) }} W</h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="card summary-card loss">
+                                    <div class="card-body py-2">
+                                        <small class="text-muted">Bosta Kayip</small>
+                                        <h5 class="mb-0">{{ "%.1f"|format(row_data.no_load_loss|default(0)) }} W</h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="card summary-card weight">
+                                    <div class="card-body py-2">
+                                        <small class="text-muted">Nuve Agirligi</small>
+                                        <h5 class="mb-0">{{ "%.1f"|format(row_data.core_weight|default(0)) }} kg</h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="card summary-card cost">
+                                    <div class="card-body py-2">
+                                        <small class="text-muted">Aktif Parca</small>
+                                        <h5 class="mb-0">{{ "%.2f"|format(row_data.active_part_cost|default(0)) }} $</h5>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Nuve -->
+            <div class="tab-pane fade" id="tab-nuve">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-rulers me-2"></i>Nuve Boyutlari</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Nuve Kisa Kenar (a)</td><td>{{ "%.1f"|format(row_data.core_a|default(0)) }} mm</td></tr>
+                            <tr><td>Nuve Uzun Kenar (b)</td><td>{{ "%.1f"|format(row_data.core_b|default(0)) }} mm</td></tr>
+                            <tr><td>Pencere Yuksekligi</td><td>{{ "%.1f"|format(row_data.core_w_height|default(0)) }} mm</td></tr>
+                            <tr><td>Bacak Merkez Mesafesi</td><td>{{ "%.1f"|format(row_data.core_leg_center|default(0)) }} mm</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-lightning me-2"></i>Manyetik Ozellikler</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Manyetik Induksiyon (B)</td><td>{{ "%.3f"|format(row_data.b|default(0)) }} T</td></tr>
+                            <tr><td>Net Kesit Alani</td><td>{{ "%.2f"|format(row_data.a_net|default(0)) }} cm2</td></tr>
+                            <tr><td>Nuve Agirligi</td><td>{{ "%.1f"|format(row_data.core_weight|default(0)) }} kg</td></tr>
+                            <tr><td>Ozgul Kayip</td><td>{{ "%.3f"|format(row_data.specific_loss|default(0)) }} W/kg</td></tr>
+                            <tr><td>Bosta Kayip</td><td>{{ "%.1f"|format(row_data.no_load_loss|default(0)) }} W</td></tr>
+                        </table>
+                        <h5 class="section-title mt-4"><i class="bi bi-cash me-2"></i>Maliyet</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Malzeme</td><td>{{ row_data.material_name|default('-') }}</td></tr>
+                            <tr><td>Birim Fiyat</td><td>{{ "%.2f"|format(row_data.cost_per_ton|default(0)) }} $/ton</td></tr>
+                            <tr><td>Nuve Maliyeti</td><td>{{ "%.2f"|format(row_data.core_cost|default(0)) }} $</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: AG Sargi -->
+            <div class="tab-pane fade" id="tab-ag">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-rulers me-2"></i>Sargi Boyutlari</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Sargi Sipir Sayisi</td><td>{{ row_data.lv_turn|default(0)|int }}</td></tr>
+                            <tr><td>Iletken Kalinligi</td><td>{{ "%.2f"|format(row_data.lv_thickness|default(0)) }} mm</td></tr>
+                            <tr><td>Iletken Yuksekligi</td><td>{{ "%.2f"|format(row_data.lv_cond_height|default(0)) }} mm</td></tr>
+                            <tr><td>Radyal Genislik (a)</td><td>{{ "%.2f"|format(row_data.lv_rw_a|default(0)) }} mm</td></tr>
+                            <tr><td>Dis Cap (a)</td><td>{{ "%.2f"|format(row_data.lv_od_a|default(0)) }} mm</td></tr>
+                            <tr><td>Dis Cap (b)</td><td>{{ "%.2f"|format(row_data.lv_od_b|default(0)) }} mm</td></tr>
+                            <tr><td>Sogutma Kanal Sayisi</td><td>{{ row_data.lv_nr_of_cool_channel|default(0)|int }}</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-lightning me-2"></i>Elektriksel Ozellikler</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Akim Yogunlugu (J)</td><td>{{ "%.2f"|format(row_data.j_lv|default(0)) }} A/mm2</td></tr>
+                            <tr><td>Ozgul Iletkenlik (g)</td><td>{{ "%.2f"|format(row_data.lv_g|default(0)) }}</td></tr>
+                            <tr><td>AG Kaybi</td><td>{{ "%.1f"|format(row_data.lv_loss|default(0)) }} W</td></tr>
+                        </table>
+                        <h5 class="section-title mt-4"><i class="bi bi-cash me-2"></i>Maliyet</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Iletken Agirligi</td><td>{{ "%.2f"|format(row_data.lv_cond_weight|default(0)) }} kg</td></tr>
+                            <tr><td>Iletken Maliyeti</td><td>{{ "%.2f"|format(row_data.lv_cond_cost|default(0)) }} $</td></tr>
+                            <tr><td>Izolasyon Maliyeti</td><td>{{ "%.2f"|format(row_data.lv_ins_cost|default(0)) }} $</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 4: YG Sargi -->
+            <div class="tab-pane fade" id="tab-yg">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-rulers me-2"></i>Sargi Boyutlari</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Sargi Sipir Sayisi</td><td>{{ row_data.hv_turn|default(0)|int }}</td></tr>
+                            <tr><td>Katman Sayisi</td><td>{{ row_data.hv_nr_of_layers|default(0)|int }}</td></tr>
+                            <tr><td>Katman Basina Sipir</td><td>{{ row_data.hv_turns_per_layer|default(0)|int }}</td></tr>
+                            <tr><td>Iletken Capi</td><td>{{ "%.2f"|format(row_data.hv_cond_d|default(0)) }} mm</td></tr>
+                            <tr><td>Izoleli Iletken Capi</td><td>{{ "%.2f"|format(row_data.hv_cond_d_insulated|default(0)) }} mm</td></tr>
+                            <tr><td>Iletken Kesiti</td><td>{{ "%.2f"|format(row_data.hv_cond_q|default(0)) }} mm2</td></tr>
+                            <tr><td>Elektriksel Yukseklik</td><td>{{ "%.2f"|format(row_data.hv_el_height|default(0)) }} mm</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-box me-2"></i>Boyutlar</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Radyal Genislik (a)</td><td>{{ "%.2f"|format(row_data.hv_rw_a|default(0)) }} mm</td></tr>
+                            <tr><td>Radyal Genislik (b)</td><td>{{ "%.2f"|format(row_data.hv_rw_b|default(0)) }} mm</td></tr>
+                            <tr><td>Ic Cap (a)</td><td>{{ "%.2f"|format(row_data.hv_id_a|default(0)) }} mm</td></tr>
+                            <tr><td>Ic Cap (b)</td><td>{{ "%.2f"|format(row_data.hv_id_b|default(0)) }} mm</td></tr>
+                            <tr><td>Dis Cap (a)</td><td>{{ "%.2f"|format(row_data.hv_od_a|default(0)) }} mm</td></tr>
+                            <tr><td>Dis Cap (b)</td><td>{{ "%.2f"|format(row_data.hv_od_b|default(0)) }} mm</td></tr>
+                            <tr><td>Ortalama Sipir Uzunlugu</td><td>{{ "%.1f"|format(row_data.hv_mean_turn_len|default(0)) }} mm</td></tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-lightning me-2"></i>Elektriksel Ozellikler</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Akim Yogunlugu (J)</td><td>{{ "%.2f"|format(row_data.j_hv|default(0)) }} A/mm2</td></tr>
+                            <tr><td>Ozgul Iletkenlik (g1)</td><td>{{ "%.2f"|format(row_data.hv_g1|default(0)) }}</td></tr>
+                            <tr><td>Ozgul Iletkenlik (g2)</td><td>{{ "%.2f"|format(row_data.hv_g2|default(0)) }}</td></tr>
+                            <tr><td>I2R Kaybi</td><td>{{ "%.1f"|format(row_data.hv_i2R|default(0)) }} W</td></tr>
+                            <tr><td>Kacak Kaybi</td><td>{{ "%.1f"|format(row_data.hv_stray_loss|default(0)) }} W</td></tr>
+                            <tr><td>Toplam YG Kaybi</td><td>{{ "%.1f"|format(row_data.hv_loss_total|default(0)) }} W</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-cash me-2"></i>Maliyet</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Iletken Agirligi</td><td>{{ "%.2f"|format(row_data.hv_cond_weight|default(0)) }} kg</td></tr>
+                            <tr><td>Iletken Maliyeti</td><td>{{ "%.2f"|format(row_data.hv_cond_cost|default(0)) }} $</td></tr>
+                            <tr><td>Katman Izolasyonu Hacmi</td><td>{{ "%.2f"|format(row_data.hv_layer_ins_volume|default(0)) }} </td></tr>
+                            <tr><td>Izolasyon Maliyeti</td><td>{{ "%.2f"|format(row_data.hv_ins_cost|default(0)) }} $</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 5: Tank -->
+            <div class="tab-pane fade" id="tab-tank">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-rulers me-2"></i>Tank Boyutlari</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Uzunluk</td><td>{{ "%.1f"|format(row_data.tank_length|default(0)) }} mm</td></tr>
+                            <tr><td>Genislik</td><td>{{ "%.1f"|format(row_data.tank_width|default(0)) }} mm</td></tr>
+                            <tr><td>Yukseklik</td><td>{{ "%.1f"|format(row_data.tank_height|default(0)) }} mm</td></tr>
+                            <tr><td>Hacim</td><td>{{ "%.1f"|format(row_data.tank_volume_liters|default(0)) }} litre</td></tr>
+                        </table>
+                        <h5 class="section-title mt-4"><i class="bi bi-arrows-move me-2"></i>CCA Boyutlari</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>CCA Uzunluk</td><td>{{ "%.1f"|format(row_data.cca_len|default(0)) }} mm</td></tr>
+                            <tr><td>CCA Genislik</td><td>{{ "%.1f"|format(row_data.cca_width|default(0)) }} mm</td></tr>
+                            <tr><td>CCA Yukseklik</td><td>{{ "%.1f"|format(row_data.cca_height|default(0)) }} mm</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-droplet me-2"></i>Yag Bilgileri</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Yag Hacmi</td><td>{{ "%.1f"|format(row_data.oil_volume_liters|default(0)) }} litre</td></tr>
+                            <tr><td>Yag Agirligi</td><td>{{ "%.1f"|format(row_data.oil_weight|default(0)) }} kg</td></tr>
+                            <tr><td>Yag Maliyeti</td><td>{{ "%.2f"|format(row_data.oil_cost|default(0)) }} $</td></tr>
+                        </table>
+                        <h5 class="section-title mt-4"><i class="bi bi-cash me-2"></i>Tank Maliyet</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Tank Agirligi</td><td>{{ "%.1f"|format(row_data.tank_weight|default(0)) }} kg</td></tr>
+                            <tr><td>Tank Maliyeti</td><td>{{ "%.2f"|format(row_data.tank_cost|default(0)) }} $</td></tr>
+                            <tr><td>Yanal Yuzeyi</td><td>{{ "%.2f"|format(row_data.tank_surface_area_yanal|default(0)) }} m2</td></tr>
+                            <tr><td>Kapak Yuzeyi</td><td>{{ "%.2f"|format(row_data.tank_surface_area_cover|default(0)) }} m2</td></tr>
+                            <tr><td>Taban Yuzeyi</td><td>{{ "%.2f"|format(row_data.tank_surface_area_taban|default(0)) }} m2</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 6: Maliyet -->
+            <div class="tab-pane fade" id="tab-maliyet">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-currency-dollar me-2"></i>Maliyet Dagilimi</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Nuve Maliyeti</td><td>{{ "%.2f"|format(row_data.core_cost|default(0)) }} $</td></tr>
+                            <tr><td>AG Iletken Maliyeti</td><td>{{ "%.2f"|format(row_data.lv_cond_cost|default(0)) }} $</td></tr>
+                            <tr><td>AG Izolasyon Maliyeti</td><td>{{ "%.2f"|format(row_data.lv_ins_cost|default(0)) }} $</td></tr>
+                            <tr><td>YG Iletken Maliyeti</td><td>{{ "%.2f"|format(row_data.hv_cond_cost|default(0)) }} $</td></tr>
+                            <tr><td>YG Izolasyon Maliyeti</td><td>{{ "%.2f"|format(row_data.hv_ins_cost|default(0)) }} $</td></tr>
+                            <tr class="table-secondary"><td><strong>Aktif Parca Toplam</strong></td><td><strong>{{ "%.2f"|format(row_data.active_part_cost|default(0)) }} $</strong></td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="section-title"><i class="bi bi-box-seam me-2"></i>Diger Maliyetler</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Tank Maliyeti</td><td>{{ "%.2f"|format(row_data.tank_cost|default(0)) }} $</td></tr>
+                            <tr><td>Yag Maliyeti</td><td>{{ "%.2f"|format(row_data.oil_cost|default(0)) }} $</td></tr>
+                            <tr class="table-success"><td><strong>TOPLAM MALIYET</strong></td><td><strong>{{ "%.2f"|format(row_data.total_Tx_cost|default(0)) }} $</strong></td></tr>
+                        </table>
+
+                        <h5 class="section-title mt-4"><i class="bi bi-lightning me-2"></i>Kayip Ozeti</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>AG Kaybi</td><td>{{ "%.1f"|format(row_data.lv_loss|default(0)) }} W</td></tr>
+                            <tr><td>YG Kaybi</td><td>{{ "%.1f"|format(row_data.hv_loss_total|default(0)) }} W</td></tr>
+                            <tr><td>Yuk Kaybi Toplam</td><td>{{ "%.1f"|format(row_data['Load Loss Total']|default(0)) }} W</td></tr>
+                            <tr><td>Bosta Kayip</td><td>{{ "%.1f"|format(row_data.no_load_loss|default(0)) }} W</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alt Navigasyon -->
+<div class="d-flex justify-content-between mt-4">
+    {% if row_index > 0 %}
+    <a href="{{ url_for('results.design', result_id=result.id, row_index=row_index-1) }}" class="btn btn-outline-primary">
+        <i class="bi bi-chevron-left me-1"></i>Onceki (#{{ row_index }})
+    </a>
+    {% else %}
+    <span></span>
+    {% endif %}
+
+    <a href="{{ url_for('results.view', result_id=result.id) }}" class="btn btn-secondary">
+        <i class="bi bi-list me-1"></i>Tum Sonuclar
+    </a>
+
+    <a href="{{ url_for('results.design', result_id=result.id, row_index=row_index+1) }}" class="btn btn-outline-primary">
+        Sonraki (#{{ row_index + 2 }})<i class="bi bi-chevron-right ms-1"></i>
+    </a>
+</div>
+{% endblock %}

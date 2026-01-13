@@ -306,6 +306,7 @@ function startWithSuggestedSettings() {
                         <th>Yuk K. (W)</th>
                         <th>Bosta K. (W)</th>
                         <th>Maliyet ($)</th>
+                        <th>Islem</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -320,6 +321,12 @@ function startWithSuggestedSettings() {
                         <td>{{ "%.1f"|format(row.load_loss) }}</td>
                         <td>{{ "%.1f"|format(row.no_load_loss) }}</td>
                         <td><strong>{{ "%.2f"|format(row.total_cost) }}</strong></td>
+                        <td>
+                            <a href="{{ url_for('results.design', result_id=result.id, row_index=loop.index0) }}"
+                               class="btn btn-sm btn-primary" target="_blank" title="Detay Dizayn">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -348,6 +355,7 @@ function startWithSuggestedSettings() {
                         <th>Yuk K. (W)</th>
                         <th>Bosta K. (W)</th>
                         <th>Maliyet ($)</th>
+                        <th>Islem</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -362,6 +370,12 @@ function startWithSuggestedSettings() {
                         <td>{{ "%.1f"|format(row.load_loss) }}</td>
                         <td>{{ "%.1f"|format(row.no_load_loss) }}</td>
                         <td><strong>{{ "%.2f"|format(row.total_cost) }}</strong></td>
+                        <td>
+                            <a href="{{ url_for('results.design', result_id=result.id, row_index=loop.index0) }}"
+                               class="btn btn-sm btn-outline-primary" target="_blank" title="Detay Dizayn">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
