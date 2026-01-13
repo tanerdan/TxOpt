@@ -63,7 +63,7 @@
 </div>
 
 <!-- Butonlar -->
-<div class="d-flex gap-2 mb-4">
+<div class="d-flex gap-2 mb-4 flex-wrap">
     <a href="{{ url_for('results.index') }}" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left me-1"></i>Geri
     </a>
@@ -73,6 +73,38 @@
     <a href="{{ url_for('results.download_excel', result_id=result.id) }}" class="btn btn-info">
         <i class="bi bi-file-earmark-excel me-1"></i>Excel Indir
     </a>
+    <button class="btn btn-primary" onclick="open3DPreview()" title="Three.js ile hizli onizleme">
+        <i class="bi bi-box me-1"></i>3D Onizleme
+    </button>
+    <button class="btn btn-warning" onclick="launchDetailedViewer()" title="PyQt5 ile detayli goruntuleyici">
+        <i class="bi bi-window me-1"></i>Detayli 3D Goruntule
+    </button>
+    <button class="btn btn-secondary" onclick="downloadSTEP()" title="STEP dosyasi indir">
+        <i class="bi bi-download me-1"></i>STEP Indir
+    </button>
+</div>
+
+<!-- 3D Preview Modal -->
+<div class="modal fade" id="preview3DModal" tabindex="-1" aria-labelledby="preview3DModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="preview3DModalLabel">
+                    <i class="bi bi-box me-2"></i>3D Transformator Onizleme
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div id="transformer3dContainer" style="width: 100%; height: 500px;"></div>
+            </div>
+            <div class="modal-footer">
+                <small class="text-muted me-auto">
+                    <i class="bi bi-mouse me-1"></i>Fare ile dondur | Scroll ile zoom
+                </small>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Kapat</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Optimizasyon Ayarlari -->
@@ -396,7 +428,107 @@ function startWithSuggestedSettings() {
 {% endblock %}
 
 {% block extra_js %}
+<!-- Three.js -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+<!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Transformer 3D Viewer -->
+<script src="{{ url_for('static', filename='js/transformer3d.js') }}"></script>
+<script>
+// 3D Viewer degiskeni
+let transformer3DViewer = null;
+const resultId = {{ result.id }};
+
+// 3D Onizleme ac
+function open3DPreview() {
+    // Modal'i ac
+    const modal = new bootstrap.Modal(document.getElementById('preview3DModal'));
+    modal.show();
+
+    // Parametreleri API'den al
+    fetch(`/cad/preview-data/${resultId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Onceki viewer'i temizle
+                if (transformer3DViewer) {
+                    transformer3DViewer.dispose();
+                }
+                // Yeni viewer olustur
+                transformer3DViewer = openTransformer3DModal(data.params, 'transformer3dContainer');
+            } else {
+                alert('3D veri alinamadi: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('3D preview hatasi:', error);
+            alert('3D onizleme yuklenemedi');
+        });
+}
+
+// Modal kapandiginda temizle
+document.getElementById('preview3DModal').addEventListener('hidden.bs.modal', function () {
+    if (transformer3DViewer) {
+        transformer3DViewer.dispose();
+        transformer3DViewer = null;
+    }
+});
+
+// Detayli 3D Viewer baslat (PyQt5)
+function launchDetailedViewer() {
+    fetch(`/cad/launch-viewer/${resultId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({row: 0})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('3D Viewer baslatildi. Ayri bir pencerede acilacak.');
+        } else {
+            alert('Viewer baslatma hatasi: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Viewer baslatma hatasi:', error);
+        alert('Viewer baslatilamadi');
+    });
+}
+
+// STEP dosyasi indir
+function downloadSTEP() {
+    fetch(`/cad/export-step/${resultId}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({row: 0, include_tank: false})
+    })
+    .then(response => {
+        if (response.ok) {
+            return response.blob();
+        } else {
+            return response.json().then(data => {
+                throw new Error(data.error || 'Export hatasi');
+            });
+        }
+    })
+    .then(blob => {
+        // Dosyayi indir
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `transformer_${resultId}.step`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        a.remove();
+    })
+    .catch(error => {
+        console.error('STEP export hatasi:', error);
+        alert('STEP export hatasi: ' + error.message);
+    });
+}
+</script>
 <script>
 // Maliyet Histogrami - TUM GECERLI COZUMLER
 const costs = {{ all_costs | tojson }};
