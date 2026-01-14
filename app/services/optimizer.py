@@ -14,8 +14,31 @@ from app.models import (
     StructuralParam, ScanRange
 )
 
+def round_to_multiple(value, multiple, direction='nearest'):
+    """Degeri belirtilen sayinin katina yuvarla
+
+    Args:
+        value: Yuvarlanacak deger
+        multiple: Kat degeri (ornegin 5)
+        direction: 'up' (yukari), 'down' (asagi), 'nearest' (en yakin)
+
+    Returns:
+        int: Yuvarlanmis deger
+    """
+    if direction == 'up':
+        return int(math.ceil(value / multiple) * multiple)
+    elif direction == 'down':
+        return int(math.floor(value / multiple) * multiple)
+    else:
+        return int(round(value / multiple) * multiple)
+
 def get_settings():
     """Veritabanindan ayarlari al"""
+    from app import db
+
+    # Session cache'i temizle - guncel degerleri oku
+    db.session.expire_all()
+
     settings = {}
 
     # Malzeme fiyatlari
@@ -100,8 +123,9 @@ def find_valid_cores_(core_a_min, core_a_max, lv_turn_min, lv_turn_max, lv_v, f,
     while core_a <= core_a_max:
         lv_turn = lv_turn_min
         while lv_turn <= lv_turn_max:
-            core_b_min = core_a
-            core_b_max = 2 * core_a
+            # Core_b degerlerini 5'in katina yuvarla (numba uyumlu)
+            core_b_min = int(math.ceil(core_a / 5) * 5)  # 5'in ust katina
+            core_b_max = int(math.floor(2 * core_a / 5) * 5)  # 5'in alt katina
             core_b = core_b_min
             while core_b <= core_b_max:
                 a_gross_main = core_a * core_b
@@ -123,8 +147,12 @@ def calc_lv_with_optimization(j_lv, lv_thickness, lv_turn, core_a, core_b, a_par
     nr_cool_channels = 0
 
     for attempt in range(max_cool_channels + 1):
-        lv_cond_height = i_lv / (j_lv * lv_thickness)
-        lv_rw_a = lv_turn * lv_thickness + (lv_turn-1)*lv_layer_ins_thick
+        lv_cond_height_raw = i_lv / (j_lv * lv_thickness)
+        # lv_cond_height'i 5'in katina yuvarla (asagi)
+        lv_cond_height = math.floor(lv_cond_height_raw / 5) * 5
+        lv_rw_a_raw = lv_turn * lv_thickness + (lv_turn-1)*lv_layer_ins_thick
+        # lv_rw_a'yi 0.5'in ust katina yuvarla (23.43 -> 23.5)
+        lv_rw_a = math.ceil(lv_rw_a_raw * 2) / 2
         lv_rw_b = lv_rw_a
         lv_id_a = core_a + 2 * a_param
         lv_id_b = core_b
@@ -197,7 +225,9 @@ def calc_hv_with_optimization(j_hv, lv_od_a, lv_od_b, lv_cond_height, lv_loss, l
 
     for attempt in range(max_cool_channels + 1):
         hv_cond_q = i_hv / j_hv
-        hv_cond_d = math.sqrt(4 * hv_cond_q / math.pi)
+        hv_cond_d_raw = math.sqrt(4 * hv_cond_q / math.pi)
+        # hv_cond_d'yi 0.05'in ust katina yuvarla (numba uyumlu)
+        hv_cond_d = math.ceil(hv_cond_d_raw * 20) / 20
         hv_cond_d_insulated = hv_cond_d + 0.11
         hv_el_height = lv_cond_height - 30
         h_ave = lv_cond_height - 15
@@ -213,7 +243,9 @@ def calc_hv_with_optimization(j_hv, lv_od_a, lv_od_b, lv_cond_height, lv_loss, l
             return None
 
         hv_layer_ins = (hv_turns_per_layer * 4 * e / 5500) * 2 / 3
-        hv_rw_a = hv_nr_of_layers * (hv_cond_d_insulated + hv_layer_ins)
+        hv_rw_a_raw = hv_nr_of_layers * (hv_cond_d_insulated + hv_layer_ins)
+        # hv_rw_a'yi 0.5'in ust katina yuvarla (numba uyumlu)
+        hv_rw_a = math.ceil(hv_rw_a_raw * 2) / 2
         hv_rw_b = hv_rw_a
 
         hv_id_a = lv_od_a + 2 * g
@@ -295,7 +327,8 @@ def calc_core(material_name, material_data, lv_cond_height, hv_od_a,
              core_a, core_net_area, b, no_load_loss_max, gp, u, end_insul_lv, build_factor):
     """Nuve hesabi"""
     core_w_height = lv_cond_height + 2 * end_insul_lv + 2 * u
-    core_leg_center = hv_od_a + gp
+    # Bacak merkez mesafesini yukari yuvarlayarak tamsayi yap
+    core_leg_center = math.ceil(hv_od_a + gp)
     w_max = core_a
     w_along = (3 * core_w_height + 4 * (core_leg_center - w_max)) * core_net_area * 7.65
     w_across = 6 * w_max * core_net_area * 7.65
@@ -371,11 +404,35 @@ def run_optimization(transformer, result_id, status_dict):
 
     # Tarama araliklari
     scan = settings.get('scan_ranges', {})
-    core_a_range = scan.get('core_a', {'min': 80, 'max': 150, 'step': 5})
+
+    # Core_a degerlerini 5'in katina yuvarla
+    core_a_raw = scan.get('core_a', {'min': 80, 'max': 150, 'step': 5})
+    core_a_range = {
+        'min': round_to_multiple(core_a_raw['min'], 5, 'up'),
+        'max': round_to_multiple(core_a_raw['max'], 5, 'down'),
+        'step': 5
+    }
     lv_turn_range = scan.get('lv_turn', {'min': 10, 'max': 50, 'step': 1})
     j_lv_range = scan.get('j_lv', {'min': 1.0, 'max': 2.5, 'step': 0.1})
-    lv_thick_range = scan.get('lv_thickness', {'min': 0.5, 'max': 2.5, 'step': 0.1})
+
+    # lv_thickness degerlerini 0.5'in katina yuvarla
+    lv_thick_raw = scan.get('lv_thickness', {'min': 0.5, 'max': 2.5, 'step': 0.5})
+    lv_thick_range = {
+        'min': round_to_multiple(lv_thick_raw['min'] * 2, 1, 'up') / 2,  # 0.5'in katina yuvarla
+        'max': round_to_multiple(lv_thick_raw['max'] * 2, 1, 'down') / 2,
+        'step': 0.5
+    }
+
     j_hv_range = scan.get('j_hv', {'min': 1.0, 'max': 3.7, 'step': 0.1})
+
+    # DEBUG: Kullanilan araliklari logla
+    print(f"\n[OPT-{result_id}] ===== KULLANILAN ARALIKLAR =====")
+    print(f"  core_a: {core_a_range['min']} - {core_a_range['max']} (adim: {core_a_range['step']})")
+    print(f"  lv_turn: {lv_turn_range['min']} - {lv_turn_range['max']} (adim: {lv_turn_range['step']})")
+    print(f"  j_lv: {j_lv_range['min']} - {j_lv_range['max']} (adim: {j_lv_range['step']})")
+    print(f"  j_hv: {j_hv_range['min']} - {j_hv_range['max']} (adim: {j_hv_range['step']})")
+    print(f"  lv_thickness: {lv_thick_range['min']} - {lv_thick_range['max']} (adim: {lv_thick_range['step']})")
+    print(f"[OPT-{result_id}] ================================\n")
 
     # Fiyatlar
     lv_layer_ins_cost = settings.get('lv_layer_ins_cost', 3500)
@@ -424,10 +481,24 @@ def run_optimization(transformer, result_id, status_dict):
     core_lv_results = []
     lv_valid_count = 0
     lv_invalid_count = 0
+    lv_skip_count = 0
+    lv_seen_keys = set()  # Ayni kombinasyonlari atlamak icin
+
     for core_a, core_b, lv_turn, b, a_net in valid_cores:
         e = lv_v / math.sqrt(3) / lv_turn
         for j_lv in j_lv_values:
             for lv_thickness in lv_thickness_values:
+                # Yuvarlanmis lv_cond_height'i onceden hesapla
+                lv_cond_height_raw = i_lv / (j_lv * lv_thickness)
+                lv_cond_height_rounded = math.floor(lv_cond_height_raw / 5) * 5
+
+                # Bu kombinasyon daha once hesaplandi mi?
+                lv_key = (core_a, core_b, lv_turn, lv_thickness, lv_cond_height_rounded)
+                if lv_key in lv_seen_keys:
+                    lv_skip_count += 1
+                    continue
+                lv_seen_keys.add(lv_key)
+
                 result = calc_lv_with_optimization(
                     j_lv, lv_thickness, lv_turn, core_a, core_b, a, i_lv,
                     lv_layer_ins_thick, lv_props['density'], lv_props['cost_per_ton_foil'],
@@ -444,12 +515,14 @@ def run_optimization(transformer, result_id, status_dict):
     if len(core_lv_results) == 0:
         raise Exception("Gecerli AG tasarimi bulunamadi")
 
-    lv_total = lv_valid_count + lv_invalid_count
+    lv_total = lv_valid_count + lv_invalid_count + lv_skip_count
     status_dict[result_id]['stats']['lv_total'] = lv_total
     status_dict[result_id]['stats']['lv_designs'] = lv_valid_count
     status_dict[result_id]['stats']['lv_valid'] = lv_valid_count
     status_dict[result_id]['stats']['lv_invalid'] = lv_invalid_count
-    status_dict[result_id]['message'] = f'{lv_valid_count} gecerli / {lv_invalid_count} gecersiz AG tasarimi'
+    status_dict[result_id]['stats']['lv_skipped'] = lv_skip_count
+    status_dict[result_id]['message'] = f'{lv_valid_count} gecerli / {lv_invalid_count} gecersiz / {lv_skip_count} atlanan AG'
+    print(f"[OPT-{result_id}] AG: {lv_valid_count} gecerli, {lv_invalid_count} gecersiz, {lv_skip_count} atlanan (duplicate)")
 
     columns_lv = ['core_a', 'core_b', 'lv_turn', 'b', 'e', 'a_net', 'j_lv', 'lv_thickness',
                  'lv_cond_height', 'lv_rw_a', 'lv_rw_b', 'lv_id_a', 'lv_id_b', 'lv_od_a', 'lv_od_b', 'lv_obr_b',
@@ -470,8 +543,24 @@ def run_optimization(transformer, result_id, status_dict):
     hv_results = []
     hv_valid_count = 0
     hv_invalid_count = 0
+    hv_skip_count = 0
+    hv_seen_keys = set()  # Ayni kombinasyonlari atlamak icin
+
     for row in df_lv.itertuples():
         for j_hv in j_hv_values:
+            # Yuvarlanmis hv_cond_d'yi onceden hesapla
+            hv_cond_q = i_hv / j_hv
+            hv_cond_d_raw = math.sqrt(4 * hv_cond_q / math.pi)
+            hv_cond_d_rounded = math.ceil(hv_cond_d_raw * 20) / 20
+
+            # Bu kombinasyon daha once hesaplandi mi?
+            hv_key = (row.core_a, row.core_b, row.lv_turn, row.lv_thickness,
+                      row.lv_cond_height, hv_cond_d_rounded)
+            if hv_key in hv_seen_keys:
+                hv_skip_count += 1
+                continue
+            hv_seen_keys.add(hv_key)
+
             result = calc_hv_with_optimization(
                 j_hv, row.lv_od_a, row.lv_od_b, row.lv_cond_height, row.lv_loss,
                 row.lv_rw_a, row.lv_rw_b, row.lv_obr_b, row.e, row.lv_turn, i_hv, hv_v,
@@ -511,12 +600,14 @@ def run_optimization(transformer, result_id, status_dict):
     if len(hv_results) == 0:
         raise Exception("Gecerli YG tasarimi bulunamadi")
 
-    hv_total = hv_valid_count + hv_invalid_count
+    hv_total = hv_valid_count + hv_invalid_count + hv_skip_count
     status_dict[result_id]['stats']['hv_total'] = hv_total
     status_dict[result_id]['stats']['hv_designs'] = hv_valid_count
     status_dict[result_id]['stats']['hv_valid'] = hv_valid_count
     status_dict[result_id]['stats']['hv_invalid'] = hv_invalid_count
-    status_dict[result_id]['message'] = f'{hv_valid_count} gecerli / {hv_invalid_count} gecersiz YG tasarimi'
+    status_dict[result_id]['stats']['hv_skipped'] = hv_skip_count
+    status_dict[result_id]['message'] = f'{hv_valid_count} gecerli / {hv_invalid_count} gecersiz / {hv_skip_count} atlanan YG'
+    print(f"[OPT-{result_id}] YG: {hv_valid_count} gecerli, {hv_invalid_count} gecersiz, {hv_skip_count} atlanan (duplicate)")
 
     df_hv = pd.DataFrame(hv_results)
 
@@ -608,8 +699,16 @@ def run_optimization(transformer, result_id, status_dict):
     df_core_filtered['total_Tx_cost'] = df_core_filtered['active_part_cost'] + df_core_filtered['oil_cost'] + df_core_filtered['tank_cost']
     df_core_filtered['Load Loss Total'] = (df_core_filtered['lv_loss'] + df_core_filtered['hv_loss_total']) * 3
 
+    # Kritik tasarim parametrelerine gore duplicate'leri kaldir
+    design_columns = ['core_a', 'core_b', 'lv_turn', 'lv_thickness', 'lv_cond_height',
+                      'hv_cond_d', 'hv_rw_a', 'material_name']
+    df_deduplicated = df_core_filtered.drop_duplicates(subset=design_columns, keep='first')
+    duplicate_count = len(df_core_filtered) - len(df_deduplicated)
+    if duplicate_count > 0:
+        print(f"[OPT-{result_id}] {duplicate_count} duplicate tasarim kaldirildi")
+
     # Sirala
-    df_final = df_core_filtered.sort_values('total_Tx_cost').reset_index(drop=True)
+    df_final = df_deduplicated.sort_values('total_Tx_cost').reset_index(drop=True)
 
     # Dosyaya kaydet
     status_dict[result_id]['message'] = f'Sonuclar kaydediliyor... ({len(df_final)} tasarim)'

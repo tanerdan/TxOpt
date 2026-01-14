@@ -1,11 +1,26 @@
 from flask import Blueprint, render_template, request, jsonify, send_file, current_app
-from app.models import OptimizationResult, TransformerSpec
+from app.models import OptimizationResult, TransformerSpec, ScanRange
 from app import db
 import pandas as pd
 import numpy as np
 import os
 
 results_bp = Blueprint('results', __name__)
+
+
+# Parametre bazinda minimum adim degerleri
+MIN_STEPS = {
+    'core_a': 2,
+    'lv_turn': 1,
+    'j_lv': 0.01,
+    'j_hv': 0.01,
+    'lv_thickness': 0.05,
+}
+
+
+def get_min_step(param_name):
+    """Parametre icin minimum adim degerini dondur"""
+    return MIN_STEPS.get(param_name, 0.01)
 
 
 def calculate_suggested_settings(df, current_settings):
@@ -60,19 +75,22 @@ def calculate_suggested_settings(df, current_settings):
         # Yeni adim: mevcut adimin yarisi (daha hassas)
         new_step = curr_step / config['step_divisor']
 
+        # Minimum adim kontrolu
+        min_step = MIN_STEPS.get(param_name, 0.01)
+
         # Degerler icin uygun yuvarlamalar
         if param_name in ['core_a']:
             new_min = round(new_min / 5) * 5  # 5'in katlarina yuvarla
             new_max = round(new_max / 5) * 5
-            new_step = max(2, round(new_step))
+            new_step = max(min_step, round(new_step))
         elif param_name == 'lv_turn':
             new_min = int(new_min)
             new_max = int(new_max)
-            new_step = max(1, int(new_step))
+            new_step = max(min_step, int(new_step))
         else:
             new_min = round(new_min, 2)
             new_max = round(new_max, 2)
-            new_step = round(new_step, 3)
+            new_step = max(min_step, round(new_step, 3))
 
         # Tahmini kombinasyon sayisi
         if new_step > 0:
@@ -133,8 +151,21 @@ def view(result_id):
     """Sonuc detayi"""
     result_raw = OptimizationResult.query.get_or_404(result_id)
 
-    # Optimizasyon ayarlarini al (CSV okumadan once gerekli)
-    opt_settings = result_raw.get_settings() if hasattr(result_raw, 'get_settings') else {}
+    # Kaydedilmis ayarlar (o optimizasyon icin kullanilan - tarihsel kayit)
+    saved_settings = result_raw.get_settings() if hasattr(result_raw, 'get_settings') else {}
+
+    # Guncel veritabani tarama araliklari
+    current_scan_ranges = {}
+    for sr in ScanRange.query.all():
+        current_scan_ranges[sr.name] = {
+            'min': sr.min_value,
+            'max': sr.max_value,
+            'step': sr.step
+        }
+
+    # opt_settings'i guncel araliklarla olustur (onerilen ayarlar hesabi icin)
+    opt_settings = saved_settings.copy() if saved_settings else {}
+    opt_settings['tarama_araliklari'] = current_scan_ranges
 
     # CSV dosyasini oku
     all_results = []
@@ -259,7 +290,8 @@ def view(result_id):
                           all_results=all_results,
                           all_costs=all_costs,
                           opt_settings=opt_settings,
-                          suggested_settings=suggested_settings)
+                          suggested_settings=suggested_settings,
+                          get_min_step=get_min_step)
 
 
 @results_bp.route('/download/<int:result_id>')

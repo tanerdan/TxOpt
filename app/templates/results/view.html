@@ -162,7 +162,7 @@
                         <th>Parametre</th>
                         <th>Mevcut Aralik</th>
                         <th>Veri Araligi (Top 100)</th>
-                        <th>Onerilen Aralik</th>
+                        <th>Yeni Aralik (Duzenlenebilir)</th>
                         <th>Deger Sayisi</th>
                     </tr>
                 </thead>
@@ -183,13 +183,32 @@
                             </span>
                         </td>
                         <td>
-                            <span class="text-success fw-bold">
-                                {{ param_data.suggested.min }} - {{ param_data.suggested.max }}
-                            </span>
-                            <small class="text-muted">(adim: {{ param_data.suggested.step }})</small>
+                            <div class="d-flex align-items-center gap-1">
+                                <input type="number" class="form-control form-control-sm suggested-min"
+                                       data-param="{{ param_name }}"
+                                       value="{{ param_data.suggested.min }}"
+                                       step="{{ param_data.suggested.step }}"
+                                       style="width: 80px;"
+                                       onchange="updateCombinationCount()">
+                                <span>-</span>
+                                <input type="number" class="form-control form-control-sm suggested-max"
+                                       data-param="{{ param_name }}"
+                                       value="{{ param_data.suggested.max }}"
+                                       step="{{ param_data.suggested.step }}"
+                                       style="width: 80px;"
+                                       onchange="updateCombinationCount()">
+                                <small class="text-muted ms-1">adim:</small>
+                                <input type="number" class="form-control form-control-sm suggested-step"
+                                       data-param="{{ param_name }}"
+                                       value="{{ param_data.suggested.step }}"
+                                       min="{{ get_min_step(param_name) }}"
+                                       step="{{ get_min_step(param_name) }}"
+                                       style="width: 70px;"
+                                       onchange="updateCombinationCount()">
+                            </div>
                         </td>
                         <td>
-                            <span class="badge bg-primary">{{ param_data.count }}</span>
+                            <span class="badge bg-primary param-count" data-param="{{ param_name }}">{{ param_data.count }}</span>
                         </td>
                     </tr>
                     {% endif %}
@@ -203,7 +222,7 @@
                 <div class="alert alert-warning py-2 mb-0">
                     <i class="bi bi-calculator me-2"></i>
                     <strong>Tahmini Kombinasyon:</strong>
-                    <span class="fs-5">{{ "{:,}".format(suggested_settings._total_combinations|int) }}</span>
+                    <span class="fs-5" id="totalCombinations">{{ "{:,}".format(suggested_settings._total_combinations|int) }}</span>
                 </div>
             </div>
             <div class="col-md-6 text-end">
@@ -219,25 +238,68 @@
 </div>
 
 <script>
+// Minimum adim degerleri
+const MIN_STEPS = {
+    'core_a': 2,
+    'lv_turn': 1,
+    'j_lv': 0.01,
+    'j_hv': 0.01,
+    'lv_thickness': 0.05
+};
+
+function getEditedSettings() {
+    const settings = {};
+    document.querySelectorAll('.suggested-min').forEach(input => {
+        const param = input.dataset.param;
+        const minVal = parseFloat(input.value);
+        const maxInput = document.querySelector(`.suggested-max[data-param="${param}"]`);
+        const stepInput = document.querySelector(`.suggested-step[data-param="${param}"]`);
+        const maxVal = parseFloat(maxInput.value);
+        let stepVal = parseFloat(stepInput.value);
+
+        // Minimum adim kontrolu
+        const minStep = MIN_STEPS[param] || 0.01;
+        if (stepVal < minStep) {
+            stepVal = minStep;
+            stepInput.value = minStep;
+        }
+
+        settings[param] = { min: minVal, max: maxVal, step: stepVal };
+    });
+    return settings;
+}
+
+function updateCombinationCount() {
+    const settings = getEditedSettings();
+    let totalCombinations = 1;
+
+    Object.entries(settings).forEach(([param, vals]) => {
+        const count = Math.max(1, Math.floor((vals.max - vals.min) / vals.step) + 1);
+        totalCombinations *= count;
+
+        // Her parametrenin deger sayisini guncelle
+        const countBadge = document.querySelector(`.param-count[data-param="${param}"]`);
+        if (countBadge) {
+            countBadge.textContent = count;
+        }
+    });
+
+    // Toplam kombinasyon sayisini guncelle
+    const combinationSpan = document.getElementById('totalCombinations');
+    if (combinationSpan) {
+        combinationSpan.textContent = totalCombinations.toLocaleString();
+    }
+}
+
 function copySuggestedSettings() {
-    const settings = {
-        {% for param_name, param_data in suggested_settings.items() %}
-        {% if param_name != '_total_combinations' %}
-        '{{ param_name }}': {
-            min: {{ param_data.suggested.min }},
-            max: {{ param_data.suggested.max }},
-            step: {{ param_data.suggested.step }}
-        },
-        {% endif %}
-        {% endfor %}
-    };
+    const settings = getEditedSettings();
 
     const text = Object.entries(settings).map(([k, v]) =>
         `${k}: min=${v.min}, max=${v.max}, adim=${v.step}`
     ).join('\n');
 
     navigator.clipboard.writeText(text).then(() => {
-        alert('Onerilen ayarlar panoya kopyalandi!');
+        alert('Ayarlar panoya kopyalandi!');
     });
 }
 
@@ -246,17 +308,7 @@ function startWithSuggestedSettings() {
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Baslatiliyor...';
 
-    const suggestedRanges = {
-        {% for param_name, param_data in suggested_settings.items() %}
-        {% if param_name != '_total_combinations' %}
-        '{{ param_name }}': {
-            min: {{ param_data.suggested.min }},
-            max: {{ param_data.suggested.max }},
-            step: {{ param_data.suggested.step }}
-        },
-        {% endif %}
-        {% endfor %}
-    };
+    const suggestedRanges = getEditedSettings();
 
     // Once ayarlari kaydet, sonra optimizasyonu baslat
     fetch('{{ url_for("optimize.start_with_settings") }}', {
@@ -270,8 +322,8 @@ function startWithSuggestedSettings() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            // Optimizasyon sayfasina yonlendir
-            window.location.href = '{{ url_for("optimize.index") }}?auto_start=' + data.result_id;
+            // Optimizasyon sayfasina yonlendir (transformer_id ile birlikte)
+            window.location.href = '{{ url_for("optimize.index") }}?transformer_id={{ result.transformer.id }}&auto_start=' + data.result_id;
         } else {
             alert('Hata: ' + data.error);
             btn.disabled = false;

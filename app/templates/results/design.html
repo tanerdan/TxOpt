@@ -46,7 +46,7 @@
                     <div>
                         <h4 class="mb-1">{{ transformer.name }}</h4>
                         <span class="badge bg-primary me-2">{{ transformer.s_kva }} kVA</span>
-                        <span class="badge bg-secondary me-2">{{ transformer.v1_kv }}/{{ transformer.v2_kv }} kV</span>
+                        <span class="badge bg-secondary me-2">{{ "%.1f"|format(transformer.hv_voltage/1000) }}/{{ "%.3f"|format(transformer.lv_voltage/1000) }} kV</span>
                         <span class="badge bg-info">Sira: #{{ row_index + 1 }}</span>
                     </div>
                     <div class="text-end">
@@ -113,12 +113,15 @@
                     <div class="col-md-6">
                         <h5 class="section-title"><i class="bi bi-info-circle me-2"></i>Genel Bilgiler</h5>
                         <table class="table table-sm param-table">
-                            <tr><td>Transformator Adi</td><td>{{ transformer.name }}</td></tr>
                             <tr><td>Guc</td><td>{{ transformer.s_kva }} kVA</td></tr>
-                            <tr><td>YG Gerilimi</td><td>{{ transformer.v1_kv }} kV</td></tr>
-                            <tr><td>AG Gerilimi</td><td>{{ transformer.v2_kv }} kV</td></tr>
-                            <tr><td>Frekans</td><td>{{ transformer.freq_hz|default(50) }} Hz</td></tr>
-                            <tr><td>Faz Sayisi</td><td>{{ transformer.phase|default(3) }}</td></tr>
+                            <tr><td>YG / AG Gerilimi</td><td>{{ "%.1f"|format(transformer.hv_voltage/1000) }} / {{ "%.3f"|format(transformer.lv_voltage/1000) }} kV</td></tr>
+                            <tr><td>Frekans</td><td>{{ transformer.f_hz|default(50) }} Hz</td></tr>
+                            <tr><td>Kisa Devre Empedansi (uk)</td><td>{{ transformer.uk_percent }} %</td></tr>
+                        </table>
+                        <h5 class="section-title mt-3"><i class="bi bi-exclamation-triangle me-2"></i>Kayip Limitleri</h5>
+                        <table class="table table-sm param-table">
+                            <tr><td>Maks. Yuk Kaybi</td><td>{{ transformer.load_loss_max|default(0) }} W</td></tr>
+                            <tr><td>Maks. Bosta Kayip</td><td>{{ transformer.no_load_loss_max|default(0) }} W</td></tr>
                         </table>
                     </div>
                     <div class="col-md-6">
@@ -153,6 +156,14 @@
                                     <div class="card-body py-2">
                                         <small class="text-muted">Aktif Parca</small>
                                         <h5 class="mb-0">{{ "%.2f"|format(row_data.active_part_cost|default(0)) }} $</h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="card summary-card" style="border-left-color: #6f42c1;">
+                                    <div class="card-body py-2">
+                                        <small class="text-muted">Hesaplanan uk</small>
+                                        <h5 class="mb-0">{{ "%.2f"|format(row_data.x|default(0)) }} %</h5>
                                     </div>
                                 </div>
                             </div>

@@ -14,10 +14,11 @@
                 <form id="optimizeForm">
                     <div class="mb-3">
                         <label class="form-label">Transformator Secin</label>
-                        <select name="transformer_id" id="transformerId" class="form-select" required>
+                        <select name="transformer_id" id="transformerId" class="form-select" required
+                                onchange="if(this.value) window.location.href='?transformer_id=' + this.value">
                             <option value="">-- Secim yapin --</option>
                             {% for t in transformers %}
-                            <option value="{{ t.id }}">{{ t.name }} ({{ t.s_kva }} kVA, {{ t.um_kv }} kV)</option>
+                            <option value="{{ t.id }}" {{ 'selected' if selected_transformer_id == t.id else '' }}>{{ t.name }} ({{ t.s_kva }} kVA, {{ t.um_kv }} kV)</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -163,6 +164,7 @@
                                 </div>
                                 <small class="d-none" id="step2Stats">
                                     <span class="text-success" id="step2Valid">0</span>/<span class="text-secondary" id="step2Total">0</span>
+                                    <span class="d-none" id="step2SkippedContainer"> (<span class="text-warning" id="step2Skipped">0</span> atlandi)</span>
                                 </small>
                             </li>
                             <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step3">
@@ -173,6 +175,7 @@
                                 </div>
                                 <small class="d-none" id="step3Stats">
                                     <span class="text-success" id="step3Valid">0</span>/<span class="text-secondary" id="step3Total">0</span>
+                                    <span class="d-none" id="step3SkippedContainer"> (<span class="text-warning" id="step3Skipped">0</span> atlandi)</span>
                                 </small>
                             </li>
                             <li class="list-group-item d-flex align-items-center justify-content-between py-1" id="step4">
@@ -239,31 +242,64 @@
     </div>
 </div>
 
+<!-- Maliyet Yakinsama Grafigi -->
+{% if recent_results and recent_results|length > 1 %}
+<div class="card mt-4">
+    <div class="card-header">
+        <i class="bi bi-graph-down me-2"></i>Maliyet Yakinsama
+    </div>
+    <div class="card-body">
+        <canvas id="convergenceChart" height="150"></canvas>
+    </div>
+</div>
+{% endif %}
+
 <!-- Son Optimizasyonlar -->
 <div class="card mt-4">
     <div class="card-header">
         <i class="bi bi-clock-history me-2"></i>Son Optimizasyonlar
+        {% if selected_transformer_id %}
+        <span class="badge bg-primary ms-2">Secili Trafo</span>
+        {% endif %}
     </div>
     <div class="card-body">
         {% if recent_results %}
         <div class="table-responsive">
-            <table class="table table-hover">
+            <table class="table table-hover table-sm">
                 <thead>
                     <tr>
-                        <th>Transformator</th>
+                        <th>#</th>
                         <th>Tarih</th>
-                        <th>Sonuc Sayisi</th>
+                        <th>Sure</th>
+                        <th>Toplam Dizayn</th>
                         <th>En Iyi Maliyet</th>
+                        <th>Fark</th>
                         <th>Islem</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for r in recent_results %}
                     <tr>
-                        <td>{{ r.transformer.name }}</td>
+                        <td>{{ loop.index }}</td>
                         <td>{{ r.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
-                        <td>{{ r.result_count }}</td>
-                        <td>{{ "%.2f"|format(r.best_cost) }} $</td>
+                        <td>{{ "%d:%02d"|format((r.duration_seconds|default(0))//60, (r.duration_seconds|default(0))%60) }}</td>
+                        <td>{{ r.total_designs|default(0)|int }}</td>
+                        <td><strong>{{ "%.2f"|format(r.min_total_cost|default(0)) }} $</strong></td>
+                        <td>
+                            {% if loop.index > 1 %}
+                                {% set prev_cost = recent_results[loop.index0 - 1].min_total_cost|default(0) %}
+                                {% set diff = r.min_total_cost - prev_cost %}
+                                {% if diff < 0 %}
+                                <span class="text-success"><i class="bi bi-arrow-down"></i> {{ "%.2f"|format(diff|abs) }} $</span>
+                                {% elif diff > 0 %}
+                                <span class="text-danger"><i class="bi bi-arrow-up"></i> {{ "%.2f"|format(diff) }} $</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
                         <td>
                             <a href="{{ url_for('results.view', result_id=r.id) }}" class="btn btn-sm btn-outline-primary">
                                 <i class="bi bi-eye"></i>
@@ -275,7 +311,13 @@
             </table>
         </div>
         {% else %}
-        <p class="text-muted text-center mb-0">Henuz optimizasyon yapilmamis.</p>
+        <p class="text-muted text-center mb-0">
+            {% if selected_transformer_id %}
+            Bu transformator icin henuz optimizasyon yapilmamis.
+            {% else %}
+            Bir transformator secin.
+            {% endif %}
+        </p>
         {% endif %}
     </div>
 </div>
@@ -317,6 +359,7 @@ document.getElementById('transformerId').addEventListener('change', function() {
 let statusInterval;
 let startTime;
 let currentStepNum = 0;
+let currentResultId = null;
 
 // Adim numaralari (progress degerlerine gore)
 const STEPS = {
@@ -400,14 +443,25 @@ function updateStepsFromProgress(progress) {
     currentStepNum = newStep;
 }
 
+let isOptimizationRunning = false;
+
 document.getElementById('optimizeForm').addEventListener('submit', function(e) {
     e.preventDefault();
+
+    // Cift tiklama koruması
+    if (isOptimizationRunning) {
+        console.log('Optimizasyon zaten calisiyor, istek engellendi');
+        return;
+    }
 
     const transformerId = document.getElementById('transformerId').value;
     if (!transformerId) {
         alert('Lutfen bir transformator secin!');
         return;
     }
+
+    // Cift tiklama koruması aktif
+    isOptimizationRunning = true;
 
     // UI guncelle
     document.getElementById('idleSection').classList.add('d-none');
@@ -431,6 +485,8 @@ document.getElementById('optimizeForm').addEventListener('submit', function(e) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
+            // result_id'yi kaydet
+            currentResultId = data.result_id;
             // Durum kontrolu baslat
             statusInterval = setInterval(checkStatus, 500);
         } else {
@@ -443,7 +499,9 @@ document.getElementById('optimizeForm').addEventListener('submit', function(e) {
 });
 
 function checkStatus() {
-    fetch('/optimize/status')
+    // result_id varsa URL'e ekle
+    const statusUrl = currentResultId ? '/optimize/status/' + currentResultId : '/optimize/status';
+    fetch(statusUrl)
     .then(response => response.json())
     .then(data => {
         updateElapsedTime();
@@ -476,6 +534,11 @@ function checkStatus() {
                     document.getElementById('step2Valid').textContent = data.stats.lv_valid.toLocaleString();
                     document.getElementById('step2Total').textContent = lvTotal.toLocaleString();
                     document.getElementById('step2Stats').classList.remove('d-none');
+                    // Atlanan hesap sayisi
+                    if (data.stats.lv_skipped !== undefined && data.stats.lv_skipped > 0) {
+                        document.getElementById('step2Skipped').textContent = data.stats.lv_skipped.toLocaleString();
+                        document.getElementById('step2SkippedContainer').classList.remove('d-none');
+                    }
                 }
                 if (data.stats.hv_valid !== undefined) {
                     const hvTotal = data.stats.hv_total || (data.stats.hv_valid + data.stats.hv_invalid);
@@ -485,6 +548,11 @@ function checkStatus() {
                     document.getElementById('step3Valid').textContent = data.stats.hv_valid.toLocaleString();
                     document.getElementById('step3Total').textContent = hvTotal.toLocaleString();
                     document.getElementById('step3Stats').classList.remove('d-none');
+                    // Atlanan hesap sayisi
+                    if (data.stats.hv_skipped !== undefined && data.stats.hv_skipped > 0) {
+                        document.getElementById('step3Skipped').textContent = data.stats.hv_skipped.toLocaleString();
+                        document.getElementById('step3SkippedContainer').classList.remove('d-none');
+                    }
                 }
                 // Step 4 - Nuve kayip stats
                 if (data.stats.core_loss_valid !== undefined) {
@@ -536,6 +604,11 @@ function checkStatus() {
                     document.getElementById('step2Valid').textContent = data.stats.lv_valid.toLocaleString();
                     document.getElementById('step2Total').textContent = lvTotal.toLocaleString();
                     document.getElementById('step2Stats').classList.remove('d-none');
+                    // Atlanan hesap sayisi
+                    if (data.stats.lv_skipped !== undefined && data.stats.lv_skipped > 0) {
+                        document.getElementById('step2Skipped').textContent = data.stats.lv_skipped.toLocaleString();
+                        document.getElementById('step2SkippedContainer').classList.remove('d-none');
+                    }
                 }
                 if (data.stats.hv_valid !== undefined) {
                     const hvTotal = data.stats.hv_total || (data.stats.hv_valid + data.stats.hv_invalid);
@@ -544,6 +617,11 @@ function checkStatus() {
                     document.getElementById('step3Valid').textContent = data.stats.hv_valid.toLocaleString();
                     document.getElementById('step3Total').textContent = hvTotal.toLocaleString();
                     document.getElementById('step3Stats').classList.remove('d-none');
+                    // Atlanan hesap sayisi
+                    if (data.stats.hv_skipped !== undefined && data.stats.hv_skipped > 0) {
+                        document.getElementById('step3Skipped').textContent = data.stats.hv_skipped.toLocaleString();
+                        document.getElementById('step3SkippedContainer').classList.remove('d-none');
+                    }
                 }
                 // Step 4 - Nuve kayip stats
                 if (data.stats.core_loss_valid !== undefined) {
@@ -558,6 +636,7 @@ function checkStatus() {
             document.getElementById('resultCount').textContent = data.result_count || 0;
             document.getElementById('viewResultsLink').href = '/results/view/' + data.result_id;
             document.getElementById('startBtn').disabled = false;
+            isOptimizationRunning = false;  // Cift tiklama koruması sifirla
 
         } else if (data.status === 'error') {
             clearInterval(statusInterval);
@@ -573,6 +652,7 @@ function checkStatus() {
 
 function showError(message) {
     clearInterval(statusInterval);
+    isOptimizationRunning = false;  // Cift tiklama koruması sifirla
     document.getElementById('errorSection').classList.remove('d-none');
     document.getElementById('errorMessage').textContent = message;
     document.getElementById('startBtn').disabled = false;
@@ -592,25 +672,91 @@ function updateElapsedTime() {
 
 setInterval(updateElapsedTime, 1000);
 
-// Sayfa yuklendiginde auto_start parametresini kontrol et
+// Sayfa yuklendiginde
 document.addEventListener('DOMContentLoaded', function() {
     const urlParams = new URLSearchParams(window.location.search);
     const autoStartResultId = urlParams.get('auto_start');
 
     if (autoStartResultId) {
-        // URL'den parametreyi temizle
-        window.history.replaceState({}, document.title, window.location.pathname);
+        // URL'den auto_start parametresini temizle, transformer_id'yi koru
+        const transformerId = urlParams.get('transformer_id');
+        if (transformerId) {
+            window.history.replaceState({}, document.title, window.location.pathname + '?transformer_id=' + transformerId);
+        } else {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
 
-        // Progress panelini goster
-        document.getElementById('progressCard').classList.remove('d-none');
+        // Cift tiklama korumasini aktif et
+        isOptimizationRunning = true;
+
+        // UI guncelle - idle gizle, progress goster
+        document.getElementById('idleSection').classList.add('d-none');
+        document.getElementById('progressSection').classList.remove('d-none');
+        document.getElementById('resultSection').classList.add('d-none');
+        document.getElementById('errorSection').classList.add('d-none');
         document.getElementById('startBtn').disabled = true;
         startTime = new Date();
-        resetProgress();
+        resetUI();
 
         // Status polling'i baslat
         currentResultId = parseInt(autoStartResultId);
         statusInterval = setInterval(checkStatus, 1000);
     }
+
+    // Secili transformator varsa detaylari goster
+    const selectedId = document.getElementById('transformerId').value;
+    if (selectedId && transformerData[selectedId]) {
+        const data = transformerData[selectedId];
+        document.getElementById('detailPower').textContent = data.power;
+        document.getElementById('detailVoltage').textContent = data.voltage;
+        document.getElementById('detailLoadLoss').textContent = data.loadLoss;
+        document.getElementById('detailNoLoadLoss').textContent = data.noLoadLoss;
+        document.getElementById('detailWinding').textContent = data.winding;
+        document.getElementById('detailCore').textContent = data.core;
+        document.getElementById('transformerDetails').classList.remove('d-none');
+    }
 });
+
+// Convergence Grafigi
+{% if recent_results and recent_results|length > 1 %}
+const convergenceCtx = document.getElementById('convergenceChart').getContext('2d');
+new Chart(convergenceCtx, {
+    type: 'line',
+    data: {
+        labels: [{% for r in recent_results %}'#{{ loop.index }}'{% if not loop.last %}, {% endif %}{% endfor %}],
+        datasets: [{
+            label: 'En Iyi Maliyet ($)',
+            data: [{% for r in recent_results %}{{ r.min_total_cost|default(0) }}{% if not loop.last %}, {% endif %}{% endfor %}],
+            borderColor: 'rgb(75, 192, 192)',
+            backgroundColor: 'rgba(75, 192, 192, 0.1)',
+            tension: 0.1,
+            fill: true,
+            pointRadius: 5,
+            pointHoverRadius: 8
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            title: {
+                display: true,
+                text: 'Ardisik Optimizasyonlarda Maliyet Degisimi'
+            },
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                title: { display: true, text: 'Maliyet ($)' },
+                beginAtZero: false
+            },
+            x: {
+                title: { display: true, text: 'Calistirma' }
+            }
+        }
+    }
+});
+{% endif %}
 </script>
 {% endblock %}
